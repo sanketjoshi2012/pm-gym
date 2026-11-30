@@ -9,6 +9,22 @@ Format: [Semantic Versioning](https://semver.org) — `MAJOR.MINOR.PATCH`
 
 ---
 
+## [2.7.1] — 2026-11-30
+
+### Changed — Documentation + operational hygiene
+- `docs/analytics.md` corrected: seven events (not six — `grade_feedback_rated` is shipped), production daily cap 150/day, 14-day history field included in `/ops/counts` response, explicit note that Worker attempt counts are not equal to distinct returning users (see §4.2).
+- New `docs/PRODUCT_DECISIONS.md` — a living log backfilled with the 19 significant product decisions from MVP through v2.7.0 (platform shape, pilot case scope, grading model, rubric, Worker + DO architecture, cap sizing, calibration strategy, Biggest Lever, Mixpanel scope, success counter, fairness rating, history retention, attribution, privacy copy, deferred UI redesign, OPS endpoint auth, OPS_TOKEN rotation, LinkedIn-launch delay). Format: Context / Options / Decision / Rationale / Trade-offs / Outcome.
+- Production `OPS_TOKEN` rotated. The previously exposed token no longer works. New value stays out of chat, logs, repo, and docs. Operator can rotate again at any time with `wrangler secret put OPS_TOKEN --env production`.
+
+### Added — Community Contributors section scaffold (About page)
+Renders only when `CONTRIBUTORS` has at least one entry; empty by default.
+Awaiting approved contributor details before publishing anyone.
+
+### Unchanged
+Grading pipeline, rubric, prompts, cap, PILOT_CASE_IDS, privacy copy, analytics event wiring, Worker counters. Zero paid AI calls for this patch.
+
+---
+
 ## [2.7.0] — 2026-11-30
 
 ### Added — All seven Mixpanel events (incl. `grade_feedback_rated`), `?ref=` attribution, Worker success counters, `/ops/counts`

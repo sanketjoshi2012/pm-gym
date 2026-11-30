@@ -1,6 +1,6 @@
 # PM Gym Analytics — v2.7.0
 
-This release instruments the AI-feedback user journey with six Mixpanel events, adds a
+This release instruments the AI-feedback user journey with seven Mixpanel events (including the Yes/No fairness-rating control that landed with v2.7.0), the `?ref=` attribution super property, adds a
 consent-independent Worker-side success counter, and documents the known blind spots.
 It is deliberately narrow: no new UI, no new product features, no changes to the grader
 itself, and no paid API calls were made to prepare it.
@@ -108,7 +108,7 @@ key (no answer text, no IPs, no feedback content):
 | Field | Written by | Semantics |
 |---|---|---|
 | `day` | both paths | Current UTC date, e.g. `2026-11-24` |
-| `count` | `POST /reserve` | Reservations taken by `checkRateLimit`. Enforces the 20/day cap. *Unchanged from v2.5.0.* |
+| `count` | `POST /reserve` | Reservations taken by `checkRateLimit`. Enforces the production daily cap (**150/day as of v2.7.0**, raised from 20/day in v2.5.0). Hard spending guard. |
 | `successes` | `POST /record-success` | Successful grades confirmed by the Worker after `validateAndEnrichResponse`. **New in v2.7.0.** |
 | `successes_a2` | `POST /record-success?attempt=N` when `N ≥ 2` | Subset of `successes` where the request was labelled a second-or-later attempt. **New in v2.7.0.** |
 
@@ -128,8 +128,10 @@ A success is NOT recorded when:
 - The response failed schema validation (no evidence match, missing dimensions).
 - The user's browser never received the response (we cannot observe delivery).
 
-A reservation that fails to become a success is NOT returned to the cap. The 20/day cap
-protects billing, and reservations are intentionally more conservative than successes.
+A reservation that fails to become a success is NOT returned to the cap. The **150/day**
+cap (v2.7.0; raised from v2.5.0's 20/day as the production-equivalent of Malay's
+beta-scope recommendation) is the only hard spending guard, and reservations are
+intentionally more conservative than successes.
 
 ### 2.2 History: last 14 UTC days retained in the same DO row
 
@@ -323,7 +325,7 @@ builder.
 ### Worker (consent-independent)
 - successes:              N
 - successes_a2:           N
-- reservations (count):   N  (cap=20/day)
+- reservations (count):   N  (cap=150/day)
 - days observed:          N / 7
 
 ### Mixpanel (consent-dependent)
@@ -368,16 +370,21 @@ given day, the row is `unavailable` — not zero.
 
 ## 6. Outstanding gaps and proposed infrastructure
 
-- **`OPS_TOKEN` provisioning.** `/ops/counts` is deployed behind a bearer token check,
-  but no token is set in production yet. Setting it is a one-command `wrangler secret
-  put OPS_TOKEN --env production` by someone with Worker access. Until the token is set,
-  the endpoint returns 401 to every caller.
-- **`grade_feedback_rated` UI.** Pending a separate product decision. Design is sketched
-  in §1.7.
+- **`OPS_TOKEN` is provisioned and rotated.** `/ops/counts` is live behind a Bearer
+  token check. The secret can be rotated at any time with `wrangler secret put
+  OPS_TOKEN --env production` and a value only the operator chooses.
+- **`grade_feedback_rated` is shipped** as of v2.7.0 (Yes/No "Was this feedback fair?"
+  under the overall summary, dedup via `grading.rated_attempt`, emits with
+  `lever_dimension` so "not fair" votes are correlatable with the lever target).
 - **Explicit timeout handling.** Fetch currently has no client-side deadline. A later
   change can add an AbortController with a reasonable budget; the `grade_failed` schema
   already reserves `'timeout'` for that case so the event dictionary does not need to
   change.
+- **Worker attempt counts ≠ returning users.** `successes_a2` on the DO is the count of
+  successful grades labelled attempt ≥ 2. Those can all come from a single user in a
+  single session — the counter is not an upper bound on distinct returning humans.
+  See §4.2 for the full three-way distinction between tab-local attempt, repeat
+  browser-identity grade, and returning person.
 - **No new provider, no new dashboard inside PM Gym.** Mixpanel + `/ops/counts` are the
   surfaces.
 

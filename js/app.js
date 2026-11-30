@@ -1852,6 +1852,43 @@ function renderLibrary() {
 
 // ─── Render: About ───────────────────────────────────────────────────────────
 
+// Contributors list. Populated per-person only when the contributor's own permission to
+// publish their name and link has been granted. Rendering is conditional on CONTRIBUTORS
+// having at least one entry; until then the section is fully hidden.
+// Entry shape: { name, initials, contribution, linkedin? (full https URL, optional) }.
+const CONTRIBUTORS = [
+  // Awaiting approved contributor details before publishing.
+];
+
+function renderContributorsSection() {
+  if (!Array.isArray(CONTRIBUTORS) || CONTRIBUTORS.length === 0) return '';
+  const cards = CONTRIBUTORS.map(c => {
+    const initials = escapeHtml(c.initials || (c.name ? c.name.split(/\s+/).map(w => w[0]).slice(0, 2).join('') : '?'));
+    const name = escapeHtml(c.name || '');
+    const what = escapeHtml(c.contribution || '');
+    const link = typeof c.linkedin === 'string' && /^https:\/\//.test(c.linkedin)
+      ? `<a href="${escapeHtml(c.linkedin)}" target="_blank" rel="noopener" class="about-link">LinkedIn ↗</a>`
+      : '';
+    return `
+      <div class="contributor-card">
+        <div class="contributor-avatar">${initials}</div>
+        <div class="contributor-bio">
+          <h4 class="contributor-name">${name}</h4>
+          <p class="contributor-contribution">${what}</p>
+          <p class="contributor-role">Community contributor</p>
+        </div>
+        ${link ? `<div class="contributor-links">${link}</div>` : ''}
+      </div>`;
+  }).join('');
+  return `
+    <div class="about-contributors">
+      <h3>🌟 Community Contributors</h3>
+      <p>PM Gym credits people who contributed to calibration answers, case studies, or community help.</p>
+      <div class="contributor-list">${cards}</div>
+      <p class="contributor-note">We credit contributors whose work helped improve PM Gym.</p>
+    </div>`;
+}
+
 function renderAbout() {
   const container = document.getElementById('aboutContainer');
   if (!container) return;
@@ -1892,6 +1929,8 @@ function renderAbout() {
           <a href="https://github.com/sanketjoshi2012/pm-gym/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener" class="btn-secondary">How to Contribute</a>
         </div>
       </div>
+
+      ${renderContributorsSection()}
     </div>`;
 }
 
