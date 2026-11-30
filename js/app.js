@@ -1857,7 +1857,13 @@ function renderLibrary() {
 // having at least one entry; until then the section is fully hidden.
 // Entry shape: { name, initials, contribution, linkedin? (full https URL, optional) }.
 const CONTRIBUTORS = [
-  // Awaiting approved contributor details before publishing.
+  {
+    name: 'Ishita Anand',
+    initials: 'IA',
+    role: 'AI Grader Calibration Contributor',
+    contribution: "Contributed practice answers to help test and calibrate PM Gym's AI feedback system, supporting our efforts to make the evaluation more useful and consistent.",
+    linkedin: 'https://www.linkedin.com/in/ishitaanand2000/',
+  },
 ];
 
 function renderContributorsSection() {
@@ -1867,15 +1873,16 @@ function renderContributorsSection() {
     const name = escapeHtml(c.name || '');
     const what = escapeHtml(c.contribution || '');
     const link = typeof c.linkedin === 'string' && /^https:\/\//.test(c.linkedin)
-      ? `<a href="${escapeHtml(c.linkedin)}" target="_blank" rel="noopener" class="about-link">LinkedIn ↗</a>`
+      ? `<a href="${escapeHtml(c.linkedin)}" target="_blank" rel="noopener noreferrer" class="about-link" aria-label="${escapeHtml(c.name || 'Contributor')}'s LinkedIn profile (opens in new tab)">LinkedIn ↗</a>`
       : '';
+    const role = escapeHtml(c.role || 'Community contributor');
     return `
       <div class="contributor-card">
-        <div class="contributor-avatar">${initials}</div>
+        <div class="contributor-avatar" aria-hidden="true">${initials}</div>
         <div class="contributor-bio">
           <h4 class="contributor-name">${name}</h4>
           <p class="contributor-contribution">${what}</p>
-          <p class="contributor-role">Community contributor</p>
+          <p class="contributor-role">${role}</p>
         </div>
         ${link ? `<div class="contributor-links">${link}</div>` : ''}
       </div>`;

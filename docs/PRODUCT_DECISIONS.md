@@ -283,6 +283,20 @@ alternatives not documented"* rather than invented.
 
 ---
 
+## DEC-020 · First community contributor credited on the About page (2026-11-30)
+
+- **Context:** 2026-11-30. The v2.7.1 About page included a dormant Contributors scaffold (`CONTRIBUTORS = []`) designed to render only when real entries landed with the contributor's permission. Ishita Anand contributed practice answers that were used in the AI-grader calibration work recorded in DEC-008, and confirmed she is happy to be publicly credited with name and LinkedIn link.
+- **Options considered:**
+  1. Credit her with name and LinkedIn link in the Contributors section.
+  2. Credit her with initials only, no link.
+  3. Credit her anonymously in the CHANGELOG instead of the About page.
+- **Decision:** Option 1 — populate the existing `CONTRIBUTORS` array with `{ name: "Ishita Anand", initials: "IA", role: "AI Grader Calibration Contributor", contribution: "Contributed practice answers to help test and calibrate PM Gym's AI feedback system…", linkedin: "https://www.linkedin.com/in/ishitaanand2000/" }`.
+- **Rationale:** Named credit with a clickable LinkedIn link is how a community project signals that contributions matter and makes the contributor findable. The initials avatar (`IA`) avoids inventing a profile photo. `target="_blank"` + `rel="noopener noreferrer"` + descriptive `aria-label` meet the usual security and accessibility bar for outbound personal links.
+- **Trade-offs:** Hard-coding the contributor list in `js/app.js` doesn't scale beyond a handful of entries. Accepted for now — the current design fits the current volume. Future contributors will append to the same array; when the array grows past ~10 entries, we revisit (likely move to a small JSON file loaded by `data.js`).
+- **Outcome:** Populated in the v2.7.2 commit on 2026-11-30. Scaffold → first live entry. The CONTRIBUTORS pipeline is now proven end-to-end, so subsequent additions are a one-line edit.
+
+---
+
 ## How this log is maintained
 
 - Added to whenever a new product decision is approved. I own appending; the user does not need to prompt me.

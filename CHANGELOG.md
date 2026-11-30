@@ -9,6 +9,17 @@ Format: [Semantic Versioning](https://semver.org) — `MAJOR.MINOR.PATCH`
 
 ---
 
+## [2.7.2] — 2026-11-30
+
+### Added — First contributor credited on the About page
+Populates the v2.7.1 Community Contributors scaffold with the first entry: Ishita Anand,
+AI Grader Calibration Contributor. Named credit + LinkedIn link, initials avatar only,
+`rel="noopener noreferrer"` + descriptive aria-label on the outbound link. Decision recorded as DEC-020 in [docs/PRODUCT_DECISIONS.md](docs/PRODUCT_DECISIONS.md).
+
+No other About-page content changed. Cache buster: `js/app.js?v=1.13.1`.
+
+---
+
 ## [2.7.1] — 2026-11-30
 
 ### Changed — Documentation + operational hygiene
