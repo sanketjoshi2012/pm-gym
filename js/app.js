@@ -12,6 +12,31 @@ function mp(event, props) {
 
 let analyticsLoaded = false;
 
+// v2.7.0 Priority 4 — attribution marker.
+// Reads ?ref=XYZ from the URL and persists it in localStorage ONCE. Alphanumeric + hyphen/underscore
+// only, max 32 chars. First-touch wins — subsequent visits don't overwrite. The marker is NOT
+// identity; it is a traffic attribution signal (e.g. ref=beta, ref=linkedin). Honors consent:
+// the value is registered as a Mixpanel super property only when analytics is loaded (i.e. only
+// after the user accepts).
+function captureAttributionRef() {
+  try {
+    const url = new URL(window.location.href);
+    const incoming = url.searchParams.get('ref');
+    if (incoming && /^[A-Za-z0-9_-]{1,32}$/.test(incoming)) {
+      const existing = localStorage.getItem('pmgym_ref');
+      if (!existing) localStorage.setItem('pmgym_ref', incoming);
+      // Strip the param so it doesn't survive a share or reload.
+      url.searchParams.delete('ref');
+      const stripped = url.pathname + (url.searchParams.toString() ? '?' + url.searchParams.toString() : '') + (url.hash || '');
+      window.history.replaceState(null, '', stripped);
+    }
+  } catch (e) {}
+}
+
+function getAttributionRef() {
+  try { return localStorage.getItem('pmgym_ref') || null; } catch (e) { return null; }
+}
+
 function loadAnalytics() {
   if (analyticsLoaded) return;
   analyticsLoaded = true;
@@ -21,7 +46,17 @@ function loadAnalytics() {
   mixpanel.init('0b6a4fbd9406a3b8f42130b91e18321a', {
     api_host: 'https://api-eu.mixpanel.com',
     ip: false,
-    loaded: function() { mpSessionEvents(); }
+    loaded: function() {
+      // Register the persisted attribution marker as a super property on every event
+      // for this user, bounded to the string value we read. Nothing identifying.
+      try {
+        const ref = getAttributionRef();
+        if (ref && typeof mixpanel.register === 'function') {
+          mixpanel.register({ ref });
+        }
+      } catch (e) {}
+      mpSessionEvents();
+    }
   });
 }
 
@@ -299,6 +334,16 @@ function countWords(text) {
   return (text || '').trim().split(/\s+/).filter(w => w.length > 0).length;
 }
 
+// v2.7.0 analytics helper. Only the bucket is sent to Mixpanel — never the raw word count,
+// never the answer text. Buckets match the agreed event dictionary.
+function wordCountBucket(text) {
+  const n = countWords(text);
+  if (n < 120) return '0-119';
+  if (n < 300) return '120-299';
+  if (n < 600) return '300-599';
+  return '600+';
+}
+
 function isPilotCase(topicId) {
   return GRADER_ENABLED && PILOT_CASE_IDS.has(topicId);
 }
@@ -346,8 +391,22 @@ function graderButtonState(answer) {
 }
 
 // Maps a Worker response (status + JSON body) to a user-facing error string.
+// On 429, use the Worker's own message when available so a shared-cap hit reads differently
+// from a per-client limit; the Worker is the only layer that knows which gate tripped.
 function graderErrorMessage(status, bodyErrorText) {
-  if (status === 429) return "You've hit the grading limit. Please try again later.";
+  if (status === 429) {
+    const msg = String(bodyErrorText || '').toLowerCase();
+    if (msg.includes('daily capacity') || msg.includes('reached its daily')) {
+      return "Today's free AI feedback limit has been reached across everyone using PM Gym. Your answer is saved. Please come back tomorrow.";
+    }
+    if (msg.includes('daily grading limit')) {
+      return "You've reached your own daily limit for AI feedback. Your answer is saved. Please come back tomorrow.";
+    }
+    if (msg.includes('hourly grading limit')) {
+      return "You've reached your hourly AI feedback limit. Your answer is saved. Please try again a little later.";
+    }
+    return bodyErrorText || "AI feedback is at its limit right now. Your answer is saved. Please try again later.";
+  }
   if (status === 503) return bodyErrorText || 'Grading is temporarily unavailable. Please try again later.';
   if (status === 504) return 'Grading timed out. Please try again.';
   if (status === 502) return 'Grading service error. Please try again.';
@@ -1133,18 +1192,20 @@ function renderCaseStudy(container, topic, levelId) {
         <span class="vlf-label">↺ View last feedback</span>
         <span class="vlf-stale hidden">needs refresh</span>
       </button>
-      <button class="grader-btn" id="getFeedbackBtn" type="button" onclick="requestGrade('${topic.id}')" aria-describedby="wordCounter">
+      <button class="grader-btn grader-btn-primary" id="getFeedbackBtn" type="button" onclick="requestGrade('${topic.id}')" aria-describedby="wordCounter">
         <span class="grader-btn-label">🪄 Get AI feedback</span>
         <span class="grader-btn-spinner" aria-hidden="true"></span>
       </button>` : ''}
-      <button class="reveal-btn" onclick="toggleModelAnswer('${topic.id}')">
+      <button class="reveal-btn${isPilotCase(topic.id) ? ' reveal-btn-secondary' : ''}" id="revealModelAnswerBtn" type="button" onclick="toggleModelAnswer('${topic.id}')">
         <span id="revealBtnText">👁 Reveal Model Answer</span>
       </button>
       <button class="btn-secondary" onclick="saveCaseAnswer('${topic.id}')">💾 Save Draft</button>
     </div>
 
     ${isPilotCase(topic.id) ? `
+    <p class="grader-disclosure" role="note">Your answer is sent to Claude (Anthropic) through our Cloudflare Worker to generate feedback. It isn't stored by PM Gym. <button type="button" class="grader-disclosure-link" onclick="openPrivacyInfo()">More</button></p>
     <div id="graderErrorBanner" class="grader-error-banner hidden" role="alert"></div>
+    <div id="graderLoadingHint" class="grader-loading-hint hidden" role="status">Reading your answer against the rubric. This takes about 10 seconds.</div>
     <div id="graderResult" class="grader-result hidden" tabindex="-1" aria-label="AI feedback result"></div>` : ''}
 
     <div id="modelAnswerSection" class="hidden">
@@ -1305,7 +1366,8 @@ async function requestGrade(topicId) {
   const btnState = graderButtonState(answer);
   if (btnState.disabled) { updateGraderUI(topicId); return; }
 
-  // Persist the draft before sending so a reload mid-request doesn't lose it.
+  // Persist the draft before sending so a reload mid-request doesn't lose it. This is an
+  // internal persist, not an explicit Save Draft — do NOT emit case_answer_saved here.
   state.caseAnswers[topicId] = answer;
   saveState();
 
@@ -1313,13 +1375,36 @@ async function requestGrade(topicId) {
   if (btn) { btn.classList.add('loading'); btn.disabled = true; }
   const textarea = document.getElementById('caseTextarea');
   if (textarea) textarea.classList.add('dim');
+  // Reveal Model Answer is disabled during grading so a panicked click mid-request can't
+  // flip the assisted flag on a grade the learner started honestly (v2.7.0, Priority 6).
+  const revealBtn = document.getElementById('revealModelAnswerBtn');
+  if (revealBtn) { revealBtn.disabled = true; revealBtn.setAttribute('aria-disabled', 'true'); }
+  // Loading hint tells the learner what's happening while the model runs.
+  const loadingHint = document.getElementById('graderLoadingHint');
+  if (loadingHint) loadingHint.classList.remove('hidden');
 
   const grading = state.caseGrading[topicId] || {};
   const nextAttempt = (grading.attempt || 0) + 1;
   const assisted = !!grading.assisted;
 
+  // grade_requested — exactly once per request attempt, AFTER validation passes and BEFORE
+  // the network call. Carries the attempt number this request is making, not the current
+  // stored attempt. No answer text.
+  mp('grade_requested', {
+    case_id: topicId,
+    attempt: nextAttempt,
+    assisted,
+    word_count_bucket: wordCountBucket(answer),
+  });
+
+  // Monotonic start marker for latency. performance.now() is immune to wall-clock jumps.
+  const started = (typeof performance !== 'undefined' && typeof performance.now === 'function')
+    ? performance.now()
+    : Date.now();
+
   let result = null;
   let errorMsg = null;
+  let failureStatus = null; // one of: http status (e.g. 429), 'network_error', 'invalid_response'
   try {
     const response = await fetch(GRADER_URL, {
       method: 'POST',
@@ -1332,16 +1417,34 @@ async function requestGrade(topicId) {
       result = body;
     } else {
       errorMsg = graderErrorMessage(response.status, body && body.error);
+      failureStatus = response.ok ? 'invalid_response' : response.status;
     }
   } catch (e) {
+    // Fetch exceptions are network-layer; we deliberately do NOT classify these as 'timeout'
+    // because no client-side timeout was configured. If an explicit AbortController deadline
+    // is added later, this branch can distinguish by e.name === 'AbortError'.
     errorMsg = 'Network error. Please check your connection and try again.';
+    failureStatus = 'network_error';
   }
 
   if (btn) { btn.classList.remove('loading'); btn.disabled = false; }
   if (textarea) textarea.classList.remove('dim');
+  if (revealBtn) { revealBtn.disabled = false; revealBtn.removeAttribute('aria-disabled'); }
+  if (loadingHint) loadingHint.classList.add('hidden');
   updateGraderUI(topicId);
 
-  if (errorMsg) { showGraderError(errorMsg); return; }
+  if (errorMsg) {
+    mp('grade_failed', { case_id: topicId, status: failureStatus });
+    showGraderError(errorMsg);
+    return;
+  }
+
+  // Monotonic end marker captured BEFORE persisting + rendering so the latency reflects the
+  // network + Worker turnaround, not DOM write time.
+  const finishedAt = (typeof performance !== 'undefined' && typeof performance.now === 'function')
+    ? performance.now()
+    : Date.now();
+  const latency_ms = Math.max(0, Math.round(finishedAt - started));
 
   // Persist the successful result alongside the exact answer it graded.
   // A fresh grade always shows the panel, so hidden resets to false.
@@ -1353,6 +1456,18 @@ async function requestGrade(topicId) {
     hidden: false,
   };
   saveState();
+
+  // grade_received — fires ONLY after a successful fetch + structurally valid body + state
+  // persistence. Reopening or re-rendering stored feedback must not trigger this event; it
+  // lives here, not in renderGradeResult.
+  mp('grade_received', {
+    case_id: topicId,
+    attempt: nextAttempt,
+    total_score: Number.isInteger(result.total_score) ? result.total_score : null,
+    max_total_score: Number.isInteger(result.max_total_score) ? result.max_total_score : null,
+    latency_ms,
+  });
+
   renderGradeResult(topicId);
   const resultEl = document.getElementById('graderResult');
   if (resultEl) { resultEl.focus(); resultEl.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
@@ -1403,6 +1518,22 @@ function renderGradeResult(topicId) {
       <div class="biggest-lever-body">${escapeHtml(biggest.improvement || '')}</div>
     </div>` : '';
 
+  // Fairness rating (v2.7.0, Priority 2). One rating per grading attempt — if the learner has
+  // already rated this attempt, show the acknowledgement instead of the buttons. State lives
+  // on grading.rated_attempt (the attempt number, or the string 'yes'/'no' value). Dedup is
+  // enforced at the click-handler level as well.
+  const currentAttempt = Number.isInteger(grading.attempt) ? grading.attempt : null;
+  const alreadyRated = currentAttempt !== null && grading.rated_attempt === currentAttempt;
+  const ratingBlock = `
+    <div class="grader-rating" role="group" aria-label="Was this feedback fair?">
+      ${alreadyRated
+        ? `<span class="grader-rating-thanks">Thanks — recorded your rating for this attempt.</span>`
+        : `<span class="grader-rating-q">Was this feedback fair?</span>
+           <button type="button" class="grader-rating-btn grader-rating-yes" onclick="rateGradeFeedback('${topicId}', 'yes')">Yes</button>
+           <button type="button" class="grader-rating-btn grader-rating-no" onclick="rateGradeFeedback('${topicId}', 'no')">No</button>`
+      }
+    </div>`;
+
   container.innerHTML = `
     <button
       class="grader-close-btn"
@@ -1418,6 +1549,7 @@ function renderGradeResult(topicId) {
       </div>
       ${overall ? `<div class="grader-total-sub">${overall}</div>` : ''}
     </div>
+    ${ratingBlock}
     ${biggestBlock}
     <button class="btn-primary improve-answer-btn" type="button" onclick="improveMyAnswer('${topicId}')">✎ Improve my answer</button>
     <div class="grader-dimensions">
@@ -1468,6 +1600,13 @@ function reopenGradeResult(topicId) {
 // one click away via the "View full feedback" link inside the compact panel and via View Last
 // Feedback in the actions row.
 function improveMyAnswer(topicId) {
+  // Emit the intent-to-improve signal with the attempt number of the grade this click is
+  // acting on. Measures *intent*, not repeat practice; a second grade is required for retention.
+  const grading = state.caseGrading[topicId] || {};
+  mp('retry_with_fix_clicked', {
+    case_id: topicId,
+    attempt: Number.isInteger(grading.attempt) ? grading.attempt : null,
+  });
   closeGradeResult(topicId);
   const textarea = document.getElementById('caseTextarea');
   if (textarea) {
@@ -1482,16 +1621,60 @@ function improveMyAnswer(topicId) {
 // Back-compat alias so any lingering onclick="tryAgainWithFix(...)" still works.
 function tryAgainWithFix(topicId) { improveMyAnswer(topicId); }
 
-function saveCaseAnswer(topicId) {
-  const textarea = document.getElementById('caseTextarea');
-  if (!textarea) return;
-  state.caseAnswers[topicId] = textarea.value;
+// Yes/No fairness rating under the overall feedback (v2.7.0, Priority 2).
+// Emits grade_feedback_rated AT MOST ONCE per grading attempt. The dedup check uses
+// state.caseGrading[topicId].rated_attempt — if it equals the current attempt, no event.
+function rateGradeFeedback(topicId, rating) {
+  if (rating !== 'yes' && rating !== 'no') return;
+  const grading = state.caseGrading[topicId];
+  if (!grading || !Number.isInteger(grading.attempt)) return;
+  if (grading.rated_attempt === grading.attempt) return; // already rated this attempt
+  // Capture the lever's dimension so we can correlate "no fair" with where the lever pointed.
+  const dims = Array.isArray(grading.lastResult?.dimensions) ? grading.lastResult.dimensions : [];
+  const biggest = pickBiggestLever(dims);
+  state.caseGrading[topicId] = { ...grading, rated_attempt: grading.attempt };
   saveState();
+  mp('grade_feedback_rated', {
+    case_id: topicId,
+    attempt: grading.attempt,
+    rating,
+    lever_dimension: biggest ? biggest.dimension : null,
+  });
+  // Re-render so the Yes/No pair is replaced by the acknowledgement text.
+  renderGradeResult(topicId);
+}
+
+// Silent draft persistence. Used by internal flows (grade request, reveal model answer) that
+// must preserve the draft without emitting an explicit "Save Draft" analytics event or toast.
+function persistCaseAnswer(topicId) {
+  const textarea = document.getElementById('caseTextarea');
+  if (!textarea) return '';
+  const value = textarea.value;
+  state.caseAnswers[topicId] = value;
+  saveState();
+  return value;
+}
+
+// Explicit Save Draft — bound to the Save Draft button only. Emits case_answer_saved for
+// non-empty drafts. The event carries only the word-count bucket and whether it's a pilot
+// case; never the answer text.
+function saveCaseAnswer(topicId) {
+  const value = persistCaseAnswer(topicId);
+  if (value === undefined) return;
   showToast('💾 Draft saved');
+  if (value && value.trim().length > 0) {
+    mp('case_answer_saved', {
+      case_id: topicId,
+      word_count_bucket: wordCountBucket(value),
+      is_pilot_case: isPilotCase(topicId),
+    });
+  }
 }
 
 function toggleModelAnswer(topicId) {
-  saveCaseAnswer(topicId);
+  // Internal persist only — a reveal is NOT a Save Draft action; firing the save event here
+  // would double-count every reveal as a save.
+  persistCaseAnswer(topicId);
   const section = document.getElementById('modelAnswerSection');
   const btnText = document.getElementById('revealBtnText');
   if (!section) return;
@@ -1499,6 +1682,18 @@ function toggleModelAnswer(topicId) {
   const isHidden = section.classList.contains('hidden');
   section.classList.toggle('hidden', !isHidden);
   if (btnText) btnText.textContent = isHidden ? '▲ Hide Model Answer' : '👁 Reveal Model Answer';
+
+  // Open transition only — reveal event fires on open, never on hide.
+  if (isHidden) {
+    const grading = state.caseGrading[topicId] || {};
+    const textarea = document.getElementById('caseTextarea');
+    const hasAnswer = !!(textarea && textarea.value && textarea.value.trim().length > 0);
+    mp('model_answer_revealed', {
+      case_id: topicId,
+      had_answer: hasAnswer,
+      was_graded_first: !!grading.lastResult,
+    });
+  }
 
   // Once the learner has seen the model answer, every subsequent grading attempt for this case
   // in this browser is marked assisted. This cannot be undone by clearing the draft.
@@ -1729,6 +1924,10 @@ function updateStats() {
 
 function init() {
   loadState();
+  // Capture ?ref=XYZ BEFORE the consent banner opens, so even visitors who haven't accepted
+  // analytics yet (or ever) have their attribution stored. The value is only sent to Mixpanel
+  // after loadAnalytics() runs, which gates on consent.
+  captureAttributionRef();
   renderStreakBadge();
   updateThemeIcon();
   updateStats();

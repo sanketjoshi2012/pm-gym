@@ -157,7 +157,10 @@ describe('per-IP limits', () => {
     assert.ok(!dump.includes('2001:db8'));
     for (const value of env._kv.store.values()) assert.match(value, /^\d+$/);
     assert.deepEqual([...env._storage.data.keys()], ['counter']);
-    assert.deepEqual(Object.keys(env._storage.data.get('counter')).sort(), ['count', 'day']);
+    // v2.7.0 adds success counters + a bounded history of prior days to the same row
+    // (still no answer / feedback / IP content).
+    assert.deepEqual(Object.keys(env._storage.data.get('counter')).sort(),
+      ['count', 'day', 'history', 'successes', 'successes_a2']);
   });
 });
 

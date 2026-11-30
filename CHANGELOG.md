@@ -9,6 +9,88 @@ Format: [Semantic Versioning](https://semver.org) — `MAJOR.MINOR.PATCH`
 
 ---
 
+## [2.7.0] — 2026-11-30
+
+### Added — All seven Mixpanel events (incl. `grade_feedback_rated`), `?ref=` attribution, Worker success counters, `/ops/counts`
+Finishes the analytics instrumentation around the AI-feedback loop that was left local in late November. No new user-facing features beyond the Yes/No fairness rating and the small privacy disclosure that Malay's Review 3 flagged as required.
+
+- **Six consent-gated events** emit through the existing `mp()` helper:
+  `case_answer_saved`, `model_answer_revealed`, `grade_requested`, `grade_received`,
+  `grade_failed`, `retry_with_fix_clicked`. Full dictionary in
+  [docs/analytics.md](docs/analytics.md).
+- **`grade_feedback_rated`** — minimal Yes/No "Was this feedback fair?" control under
+  the overall summary. Dedup enforced via `state.caseGrading[id].rated_attempt`; the
+  event carries `case_id`, `attempt`, `rating`, and `lever_dimension` (so "not fair"
+  votes can be correlated with the dimension the Biggest Lever pointed to).
+- **`?ref=XYZ` attribution** — first-touch capture into `localStorage.pmgym_ref`
+  (alphanumeric/hyphen/underscore, ≤ 32 chars, validated). The URL param is stripped
+  after capture. When analytics consent is accepted, the stored value is registered
+  as the Mixpanel super property `ref`. Declining analytics does not clear the marker.
+  Supports `?ref=beta` for the private beta and `?ref=linkedin` for a future post.
+- **Worker-side success counters** inside the GlobalBudget DO: `successes` and
+  `successes_a2` (attempt ≥ 2 subset). Independent of the 20 → 150 reservation counter.
+- **Authenticated `GET /ops/counts`** — constant-time Bearer check against
+  `OPS_TOKEN` (≥ 24 chars). Returns today's counters PLUS a bounded 14-day history
+  of finalized prior UTC days, so the weekly reporting template can be filled from
+  a single call with no new infrastructure. History is persisted in the same DO
+  storage row that already held the live counters. No body-leaking error paths;
+  `Cache-Control: no-store`.
+
+### Added — Privacy copy corrected (Malay R3 §4.2)
+Consent banner and Privacy information dialog previously said case drafts are never
+sent anywhere. That claim was wrong the moment the Worker went live. Rewritten for
+transparency and conservatively against Anthropic's own commercial API language:
+
+- Explicit distinction between local-only progress/drafts and the answer that is sent
+  when the learner clicks **Get AI feedback**.
+- Named the path: Cloudflare Worker → Anthropic's Claude.
+- Quoted Anthropic's current policy (privacy.claude.com, Jul 2026): API inputs/outputs
+  are deleted within 30 days by default, no training on commercial API inputs/outputs
+  by default, flagged content may be retained up to 2 years.
+- Said analytics consent and AI feedback are two separate choices.
+- Small grey inline note under the Get AI feedback button summarising the same.
+
+### Changed — Grading UX (Malay R3 §6 items 1, 2, 6, 7)
+- Get AI feedback becomes the **primary** action; Reveal Model Answer becomes an
+  outline button on pilot cases.
+- Reveal Model Answer is **disabled while grading is in progress** so a mid-request
+  click cannot flip an honest attempt into an assisted one.
+- A loading hint appears next to the spinner: *"Reading your answer against the rubric. This takes about 10 seconds."*
+- 429 copy no longer blames the learner. The shared-cap case now reads:
+  *"Today's free AI feedback limit has been reached across everyone using PM Gym. Your answer is saved. Please come back tomorrow."*
+  Per-client messages are distinguished.
+
+### Changed — Global daily cap 20 → 150
+Measured per-grade cost from two calibration passes ≈ **$0.00120 mean**, upper ≈ $0.00165.
+
+| 150/day scenario | Cost/day | Cost/month |
+|---|---|---|
+| Expected | $0.18 | ~$5.40 |
+| Upper bound + retries | $0.25 | ~$7.50 |
+
+Inside the agreed €10–20/month budget. Per-client KV limits (10/hour, 50/day) are
+unchanged so a single enthusiastic user cannot consume 150.
+Rollback: set `GLOBAL_DAILY_CAP = "20"` in `worker/wrangler.toml` and
+`wrangler deploy --env production`.
+
+### Fixed — Hero "How it works" wrap at 1024px (v2.6.1 bundled)
+The `HOW IT WORKS:` label now sits on its own eyebrow row so the three numbered steps
+fit the 490px left-column container at 1024px desktop. Pure CSS; no copy change.
+
+### Unchanged
+`GRADER_ENABLED = true`, `LLM_PROVIDER = "anthropic"`, `PILOT_CASE_IDS`, rubric anchors,
+Anthropic prompts, score calculation, evidence validation, per-client KV rate limits,
+the 15 case studies, the v2.6.0 Biggest Lever + revision UX, consent-flow mechanics.
+
+### Deployment notes
+- Pages: pushes to `main` propagate automatically.
+- Worker: redeploy with `npx wrangler deploy --env production` to pick up the new
+  routes AND the cap raise.
+- `OPS_TOKEN`: provision via `npx wrangler secret put OPS_TOKEN --env production` with a ≥ 24-char value. `/ops/counts` fails closed (401) until this is set.
+- Zero paid AI API calls were made to prepare this release (tests use stubs).
+
+---
+
 ## [2.6.0] — 2026-11-24
 
 ### Changed — Benefit-oriented homepage copy for the AI-enabled cases

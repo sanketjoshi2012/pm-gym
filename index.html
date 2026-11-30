@@ -28,7 +28,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="styles.css?v=1.9.0">
+  <link rel="stylesheet" href="styles.css?v=2.0.0">
 </head>
 <body>
 
@@ -363,11 +363,12 @@
         </button>
       </div>
       <ul class="privacy-dialog-list">
-        <li><strong>Local data (never sent):</strong> quiz scores, completed topics, lessons done, streak count, case drafts.</li>
-        <li><strong>Analytics events (after consent only):</strong> session start, topic opened, quiz answered, practice completed, Daily Rep answered.</li>
+        <li><strong>Local-only learning data:</strong> your quiz scores, completed topics, lessons done, streak count, and case drafts live in your browser's localStorage. <strong>None of this is ever transmitted anywhere by PM Gym</strong>, including when you request AI feedback. The only thing that leaves your browser on a grading request is the case answer you submitted for that specific case (see next item).</li>
+        <li><strong>AI feedback (optional, separate from analytics):</strong> clicking <em>Get AI feedback</em> on one of the four graded cases sends <strong>only your submitted answer text and the case ID</strong> through our Cloudflare Worker to Anthropic's Claude for evaluation. Your quiz scores, streak, other drafts, and other local data are not included in that request. Per Anthropic's current commercial API retention policy (<a href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data" target="_blank" rel="noopener">published on privacy.claude.com</a>, effective Jul 2026): API inputs and outputs are deleted within 30 days by default, and <a href="https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training" target="_blank" rel="noopener">Anthropic does not train its models on commercial API inputs or outputs by default</a>. Content flagged by Anthropic's automated trust-and-safety systems may be retained up to 2 years. PM Gym does not store your submitted answer on our servers.</li>
+        <li><strong>Analytics events (after analytics consent only):</strong> session start, topic opened, quiz answered, practice completed, Daily Rep answered, and events describing the AI-feedback loop (which case, which attempt, scores, latency, failures, fairness rating). Event payloads never contain your answer text, model-answer text, AI reasoning, or evidence quotes.</li>
         <li><strong>Device identifier:</strong> Mixpanel stores a device ID in your browser's localStorage to associate events across sessions.</li>
-        <li><strong>IP address:</strong> reaches Mixpanel's EU servers at the network level during each request, but is not stored as an event property on your data.</li>
-        <li><strong>Withdraw consent:</strong> use "Manage analytics preferences" in the footer to stop tracking and clear Mixpanel identifiers.</li>
+        <li><strong>IP address:</strong> reaches Mixpanel's EU servers at the network level during each request, but is not stored as an event property on your data. Your IP similarly reaches our Cloudflare Worker and Anthropic at the network level when you request AI feedback.</li>
+        <li><strong>Withdraw consent:</strong> use "Manage analytics preferences" in the footer to stop analytics tracking and clear Mixpanel identifiers. Withdrawing analytics consent does not affect AI feedback (which only sends your answer when you click the button).</li>
         <li><strong>Clear learning progress:</strong> clear this site's data in your browser settings (this cannot be undone).</li>
       </ul>
     </div>
@@ -378,7 +379,7 @@
     <div class="consent-banner-inner">
       <div class="consent-banner-main">
         <div class="consent-banner-text-wrap">
-          <p class="consent-banner-text">PM Gym uses <strong>Mixpanel</strong> to understand how people use the site (EU servers only). Your learning progress is saved in your browser and never sent anywhere.</p>
+          <p class="consent-banner-text">PM Gym uses <strong>Mixpanel</strong> (EU servers) to understand how people use the site. Your learning progress and case drafts stay in your browser unless you click <em>Get AI feedback</em>, which sends that answer to our grading service. Analytics consent is separate from using AI feedback.</p>
           <button class="consent-more-btn" id="consentMoreBtn" onclick="toggleConsentDetails()" aria-expanded="false" aria-controls="consentDetails">Learn more</button>
         </div>
         <div class="consent-banner-actions">
@@ -388,11 +389,12 @@
       </div>
       <div class="consent-details" id="consentDetails" hidden>
         <ul class="consent-details-list">
-          <li><strong>Local data (never sent):</strong> quiz scores, completed topics, lessons done, streak count, case drafts.</li>
-          <li><strong>Analytics events (after consent only):</strong> session start, topic opened, quiz answered, practice completed, Daily Rep answered.</li>
+          <li><strong>Local-only learning data:</strong> quiz scores, completed topics, lessons done, streak count, and case drafts live in your browser and are never transmitted — including when you request AI feedback.</li>
+          <li><strong>AI feedback (optional, separate from analytics):</strong> clicking <em>Get AI feedback</em> sends <strong>only the submitted answer for that one case</strong> through our Cloudflare Worker to Anthropic's Claude; nothing else from your browser is included. Anthropic's current policy (<a href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data" target="_blank" rel="noopener">privacy.claude.com</a>) deletes API inputs/outputs within 30 days by default and does not train on commercial API data; flagged content may be retained up to 2 years. PM Gym does not store your submitted answer on our servers. See the full privacy information for details.</li>
+          <li><strong>Analytics events (after analytics consent only):</strong> session start, topic opened, quiz answered, practice completed, Daily Rep answered, and events describing the AI-feedback loop (case, attempt, scores, latency, failures, fairness rating). No answer, model-answer, or feedback text is sent.</li>
           <li><strong>Device identifier:</strong> Mixpanel stores a device ID in your browser's localStorage to associate events across sessions.</li>
           <li><strong>IP address:</strong> reaches Mixpanel's EU servers at the network level during each request, but is not stored as an event property on your data.</li>
-          <li><strong>Withdraw consent:</strong> click "No thanks" at any time to stop tracking and clear Mixpanel identifiers. Use "Manage analytics preferences" in the footer.</li>
+          <li><strong>Withdraw consent:</strong> click "No thanks" at any time to stop analytics tracking and clear Mixpanel identifiers. Withdrawing analytics consent does not stop AI feedback (which only sends your answer when you click the button).</li>
           <li><strong>Clear learning progress:</strong> clear this site's data in your browser settings (this cannot be undone).</li>
         </ul>
       </div>
@@ -401,6 +403,6 @@
 
   <!-- Scripts -->
   <script src="js/data.js?v=1.3.0"></script>
-  <script src="js/app.js?v=1.10.0"></script>
+  <script src="js/app.js?v=1.12.0"></script>
 </body>
 </html>

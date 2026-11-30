@@ -43,9 +43,25 @@ name = "pm-gym-grader-production"
 ENVIRONMENT = "production"
 # Reactivated for the 10-user experimental soft launch after human-vs-AI calibration (v2.5.0).
 # Grading remains gated by the frontend GRADER_ENABLED flag + the PILOT_CASE_IDS allowlist,
-# and by the Durable Object global daily cap below. See CHANGELOG [2.5.0] for the procedure.
+# and by the Durable Object global daily cap below.
+#
+# v2.7.0: Cap raised 20 -> 150 to make the public-ish beta viable.
+#
+# The cap enforced here is a COUNT of reserved grading REQUESTS per UTC day. It is the only
+# hard spending guard. The dollar numbers below are PROJECTIONS from two calibration runs,
+# NOT guarantees: actual Anthropic cost per grade depends on the submitted answer length and
+# on model pricing, both of which can change. If projections prove off, the cap still binds.
+#
+# Projection worksheet (calibration median per grade ≈ $0.00120, upper ≈ $0.00165):
+#   Expected 150/day:      150 × $0.00120 = $0.18/day ≈ $5.40/month.
+#   Upper + 10% retries:   150 × $0.00182 ≈ $0.27/day ≈ $8.18/month.
+# Monthly budget: €10-20. Projected worst case stays inside it with ~30% margin.
+#
+# Per-client KV limits (10/hour, 50/day in rate-limit.js) are unchanged, so one keen user
+# cannot consume all 150 grades alone.
+# To roll back to v2.5.0 behavior: set GLOBAL_DAILY_CAP = "20" and `wrangler deploy --env production`.
 LLM_PROVIDER = "anthropic"
-GLOBAL_DAILY_CAP = "20"
+GLOBAL_DAILY_CAP = "150"
 
 [[env.production.kv_namespaces]]
 binding = "RATE_LIMIT_KV"
