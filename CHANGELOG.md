@@ -9,6 +9,24 @@ Format: [Semantic Versioning](https://semver.org) — `MAJOR.MINOR.PATCH`
 
 ---
 
+## [2.7.3] — 2026-12-07
+
+### Changed — Rotated Mixpanel project token (defense-in-depth after Mixpanel's 2026-12-04 security incident)
+The client-side project token used in `mixpanel.init()` has been rotated. Only the public
+write-only token was in our codebase; no API Secret, no OAuth, no service account, no
+Worker-side Mixpanel credential — confirmed by `wrangler secret list` on production. The
+localStorage cleanup in `declineAnalytics()` now removes the Mixpanel keys scoped to both
+the new and the legacy token so returning visitors who accepted analytics under the old
+token still get cleaned up on decline.
+
+Operator-side steps (Mixpanel UI, not code): rotate the project's API Secret on the same
+Access Keys tab, change the Mixpanel account password, enable 2FA, review the audit log.
+Tracked separately. Decision recorded as DEC-021 in [docs/PRODUCT_DECISIONS.md](docs/PRODUCT_DECISIONS.md).
+
+Cache buster: `js/app.js?v=1.13.2`.
+
+---
+
 ## [2.7.2] — 2026-11-30
 
 ### Added — First contributor credited on the About page

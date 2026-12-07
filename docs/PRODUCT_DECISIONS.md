@@ -297,6 +297,20 @@ alternatives not documented"* rather than invented.
 
 ---
 
+## DEC-021 · Mixpanel 2026-12-04 incident response — rotate project token as defense in depth
+
+- **Context:** 2026-12-07. Mixpanel disclosed a security incident on 2026-12-04 and asked every customer to rotate API Secrets, OAuth tokens, and service account credentials; reconnect third-party apps; review audit logs; and have the team rotate passwords. PM Gym's only Mixpanel surface is the client-side project token in `js/app.js` (public by design, visible in every browser that loads the SPA). We have no server-side API Secret in use, no OAuth integrations, no service accounts, and no team to notify (single operator). An `wrangler secret list` on the production Worker confirmed no Mixpanel-related secrets live there either.
+- **Options considered:**
+  1. Do nothing on our code side; follow Mixpanel's advisory in their UI only (rotate the auto-provisioned API Secret, change the operator password, enable 2FA, review the audit log).
+  2. Option 1 PLUS rotate the client-side project token as defense in depth, swapping the value in `js/app.js` and bumping the cache buster so live visitors refetch the new JS.
+  3. Build a backend proxy so the project token is no longer in the client at all.
+- **Decision:** Option 2.
+- **Rationale:** The project token is write-only and public by design, so Mixpanel didn't ask to rotate it; the cost of rotating it is trivial (one string change + cache-buster bump + single commit); the value of removing any residual exposure during a confirmed incident while the LinkedIn launch traffic is hitting production outweighs the near-zero disruption. Option 3 was overkill for a project-token (write-only) exposure concern; it would also add a new attack surface we'd have to maintain.
+- **Trade-offs:** During the Pages propagation + browser-cache refresh window, any visitor running the old cached JS still writes events using the old token. Mixpanel typically continues accepting the old token for a short grace period. Expected effect on the launch funnel: a handful of in-flight events during the propagation window. Accepted. Also: `declineAnalytics()` now has to clear two sets of Mixpanel localStorage keys (old + new); the old removals stay as a backward-compat no-op so returning visitors who accepted analytics under the old token still get cleaned up on decline.
+- **Outcome:** New project token in production from commit landed on 2026-12-07. The old API Secret rotation + password rotation + 2FA + audit-log review remain a Mixpanel-UI action by the operator, tracked separately in-chat.
+
+---
+
 ## How this log is maintained
 
 - Added to whenever a new product decision is approved. I own appending; the user does not need to prompt me.
