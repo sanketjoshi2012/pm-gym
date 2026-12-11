@@ -1385,24 +1385,27 @@ function renderCaseStudy(container, topic, levelId) {
       <ol>${scenario.prompt.split('\n').filter(l => l.trim().match(/^\d+\./)).map(l => `<li>${l.replace(/^\d+\.\s*/, '')}</li>`).join('')}</ol>
     </div>
 
-    <div class="case-textarea-wrap">
-      <textarea
-        class="case-textarea"
-        id="caseTextarea"
-        placeholder="Write your answer here... Think through the problem systematically before revealing the model answer."
-        ></textarea>
+    <div class="case-editor-toolbar">
+      <span class="case-editor-label" id="caseEditorLabel">Your answer</span>
       <button
         type="button"
         id="dictateBtn"
         class="dictate-btn hidden"
         aria-pressed="false"
+        aria-controls="caseTextarea"
         onclick="toggleDictation('${topic.id}')"
         title="Dictate your answer using your browser's built-in speech recognition">
         <span class="dictate-icon" aria-hidden="true">🎤</span>
         <span class="dictate-label">Dictate</span>
       </button>
-      <div id="dictateStatus" class="dictate-status hidden" role="status" aria-live="polite"></div>
     </div>
+    <textarea
+      class="case-textarea"
+      id="caseTextarea"
+      aria-labelledby="caseEditorLabel"
+      placeholder="Write your answer here... Think through the problem systematically before revealing the model answer."
+      ></textarea>
+    <div id="dictateStatus" class="dictate-status hidden" role="status" aria-live="polite"></div>
     ${isPilotCase(topic.id) ? `
     <div id="graderCompactLever" class="grader-compact-lever hidden" role="note" aria-label="Your biggest improvement opportunity from the last grade">
       <div class="gcl-head">

@@ -969,13 +969,25 @@ img { max-width: 100%; }
 }
 .case-textarea:focus { outline: none; border-color: var(--accent); }
 
-/* Dictation (Speak Your Answer, v2.8.0). Mic button sits in the top-right of the textarea
-   wrap on desktop and drops to its own row on narrow screens. Listening state pulses. */
-.case-textarea-wrap { position: relative; }
+/* Dictation (Speak Your Answer, v2.8.0 → v2.8.1).
+   v2.8.1 — The Dictate button was moved OUT of the textarea into a toolbar above it,
+   because it was overlapping the first line of transcribed text. The textarea now uses
+   its full width with no absolutely-positioned child. */
+.case-editor-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0 0 0.4rem;
+  flex-wrap: wrap;
+}
+.case-editor-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--fg-2);
+  letter-spacing: 0.01em;
+}
 .dictate-btn {
-  position: absolute;
-  top: 0.5rem;
-  right: 0.5rem;
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
@@ -988,7 +1000,6 @@ img { max-width: 100%; }
   color: var(--fg);
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s, color 0.15s;
-  z-index: 1;
 }
 .dictate-btn:hover:not(:disabled) {
   background: var(--accent-soft);
@@ -1031,12 +1042,9 @@ img { max-width: 100%; }
   .dictate-status.dictate-status-error { color: #fca5a5; background: rgba(239, 68, 68, 0.14); }
 }
 @media (max-width: 560px) {
-  .dictate-btn {
-    position: static;
-    margin: 0.5rem 0 0;
-    align-self: flex-start;
-  }
-  .case-textarea-wrap { display: flex; flex-direction: column; }
+  /* Toolbar stays on one row at 375px — label on the left, pill on the right, no overlap. */
+  .case-editor-toolbar { gap: 0.5rem; }
+  .dictate-btn { padding: 0.35rem 0.65rem; }
 }
 
 .reveal-btn {

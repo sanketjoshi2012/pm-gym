@@ -9,6 +9,22 @@ Format: [Semantic Versioning](https://semver.org) — `MAJOR.MINOR.PATCH`
 
 ---
 
+## [2.8.1] — 2026-12-11
+
+### Fixed — Dictate button no longer overlaps transcribed text
+Learner-reported issue after the v2.8.0 real-mic test: the Dictate button sat absolutely
+positioned inside the textarea at the top right, which obscured the first line of
+transcribed text. The button has been moved out of the textarea into a compact toolbar
+above it, with "Your answer" aligned left and Dictate aligned right. The textarea now
+uses its full width with no absolutely-positioned child.
+
+- No speech recognition, grading, word-count, analytics, draft persistence, or
+  permission/error state logic changed. Listening-state pulse animation preserved.
+- Mobile 375 px: label + pill stay on one row; no overlap, no horizontal scroll.
+- Cache busters bumped: `styles.css?v=2.2.1`, `js/app.js?v=1.14.1`.
+
+---
+
 ## [2.8.0] — 2026-12-11
 
 ### Added — Netflix as the 5th AI-graded case
