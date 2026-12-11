@@ -969,6 +969,76 @@ img { max-width: 100%; }
 }
 .case-textarea:focus { outline: none; border-color: var(--accent); }
 
+/* Dictation (Speak Your Answer, v2.8.0). Mic button sits in the top-right of the textarea
+   wrap on desktop and drops to its own row on narrow screens. Listening state pulses. */
+.case-textarea-wrap { position: relative; }
+.dictate-btn {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.75rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--fg);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  z-index: 1;
+}
+.dictate-btn:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-text, var(--accent));
+}
+.dictate-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.dictate-btn.hidden { display: none; }
+.dictate-btn.listening {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+  animation: dictate-pulse 1.2s ease-in-out infinite;
+}
+@keyframes dictate-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.35); }
+  50%      { box-shadow: 0 0 0 8px rgba(37, 99, 235, 0);    }
+}
+.dictate-status {
+  margin: 0.4rem 0 0;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  border-radius: 8px;
+  color: var(--fg-2);
+  background: var(--bg-muted);
+  border: 1px solid var(--border);
+}
+.dictate-status.hidden { display: none; }
+.dictate-status.dictate-status-listening {
+  color: var(--accent-text, var(--accent));
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.dictate-status.dictate-status-error { border-color: #ef4444; color: #b91c1c; background: rgba(239, 68, 68, 0.08); }
+@media (prefers-color-scheme: dark) {
+  .dictate-status.dictate-status-error { color: #fca5a5; background: rgba(239, 68, 68, 0.14); }
+}
+@media (max-width: 560px) {
+  .dictate-btn {
+    position: static;
+    margin: 0.5rem 0 0;
+    align-self: flex-start;
+  }
+  .case-textarea-wrap { display: flex; flex-direction: column; }
+}
+
 .reveal-btn {
   display: flex;
   align-items: center;

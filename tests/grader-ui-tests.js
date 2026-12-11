@@ -303,16 +303,17 @@ test('non-pilot case studies retain their original behaviour (no grader UI)', ()
 console.log('\n--- Rubric untouched ---');
 test('grader-rubric.js still defines all four pilot cases with all score anchors', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'grader-rubric.js'), 'utf8');
-  for (const id of ['case-study-fotmob', 'case-study-cricbuzz', 'case-study-spotify', 'case-study-swiggy']) {
+  for (const id of ['case-study-fotmob', 'case-study-cricbuzz', 'case-study-spotify', 'case-study-swiggy', 'case-study-netflix']) {
     truthy(src.includes(`"${id}"`) || src.includes(`'${id}'`), `${id} missing`);
   }
-  // Every dimension has all 3 score anchors
+  // Every dimension has all 3 score anchors. Four 5-dim cases + Swiggy (6 dims) + Netflix
+  // (5 dims) = 5+5+5+6+5 = 26.
   const score3 = (src.match(/score_3:/g) || []).length;
   const score2 = (src.match(/score_2:/g) || []).length;
   const score1 = (src.match(/score_1:/g) || []).length;
-  eq(score3, 21, 'score_3 count');
-  eq(score2, 21, 'score_2 count');
-  eq(score1, 21, 'score_1 count');
+  eq(score3, 26, 'score_3 count');
+  eq(score2, 26, 'score_2 count');
+  eq(score1, 26, 'score_1 count');
 });
 
 // ─── Tests: simplified word counter ──────────────────────────────────────────

@@ -311,6 +311,73 @@ alternatives not documented"* rather than invented.
 
 ---
 
+## DEC-022 · Netflix added as a 5th AI-graded case (v2.8.0)
+
+- **Context:** 2026-12-11. The Netflix "cheaper subscription tier" case shipped in v2.4.0 as a non-graded model-answer-only case. After the LinkedIn launch (2026-12-03) we wanted to add an acquisition-topic case to the AI-graded set to see whether the mix of pilot cases affects where learners engage. Netflix's existing scenario + 5-dimension rubric in `js/data.js` were already structurally compatible.
+- **Options considered:**
+  1. Promote Netflix to a pilot case by translating its existing rubric into `js/grader-rubric.js` and adding it to `PILOT_CASE_IDS`.
+  2. Write a new acquisition case from scratch rather than reuse Netflix.
+  3. Hold at the 4 current pilot cases and let the LinkedIn traffic settle before adding anything.
+- **Decision:** Option 1.
+- **Rationale:** Netflix content is already written and rubric-ready; the incremental work is adapting 5 dimensions into the machine-readable 3-anchor format and running a synthetic calibration. Adding a monetisation / experiment-design case broadens the type of PM thinking the grader sees from pilot traffic without expanding the product footprint. Option 2 is 10× the content effort for marginal signal; Option 3 delays a signal we want this week.
+- **Preliminary calibration — NOT proof of fairness (3 synthetic answers, 1 run each, $0.00415 total spend):**
+  - Strong (launch with rigor): 15/15 — 3/3 on every dimension.
+  - Medium (launch, shallow): 10/15 — 2/3 on every dimension (consistent monotone step).
+  - Weak (growth-only, no unit economics): 6/15 — 2/3 on Business Framing (the AI credited the one segmentation sentence), 1/3 on all four other dimensions.
+  - **Explicit limitations of this result:** (a) three synthetic answers written by me, not independent human submissions; (b) one grading run per answer, so inter-run variance for Netflix is unmeasured (unlike the original four pilots which had 3 runs); (c) only confirms monotone discrimination strong > medium > weak, NOT inter-rater agreement; (d) the Business Framing 2/3 for the weak answer is the same AI-generosity pattern DEC-003 and DEC-012 warned about, now observed on Netflix too; (e) no human calibration cohort exists for Netflix yet. This is a go/no-go signal that the rubric wiring is sane and the ladder behaves, NOT evidence that Netflix grading is fair at scale. The `grade_feedback_rated` + `lever_dimension` instrumentation is the at-scale detector; first 10 real `grade_received` events on Netflix are the real test.
+- **Trade-offs:** The homepage grid now has 4 cards instead of 3; Netflix takes the first slot as the newest. Swiggy stays as the hero (DEC-002 scope). Mixpanel funnel needs to be re-saved with `case_id ∈ {fotmob, cricbuzz, spotify, swiggy, netflix}` so Netflix traffic is counted.
+- **Outcome:** Live in v2.8.0 once pushed. Watch the first 10 Netflix `grade_received` events for: (a) does Netflix pull a different `?ref=linkedin` segment than the Swiggy hero, and (b) does the Business Framing dimension produce `rating = "no"` votes clustered on weak answers.
+
+---
+
+## DEC-024 · Final v2.8.0 homepage: Netflix replaces Swiggy as hero; 4 featured, 5 total AI-graded
+
+- **Context:** 2026-12-11. v2.8.0 added Netflix as the 5th AI-graded case (DEC-022). The pre-deploy review surfaced an inconsistency between "4 featured cards" copy and a 5-card layout (hero Swiggy + 4 grid cards including Netflix). Final homepage decision needed to resolve what "featured" means and where Swiggy sits.
+- **Options considered:**
+  1. Keep Swiggy as hero + 4 grid cards (5 featured total) — original v2.8.0 layout.
+  2. Promote Netflix to hero + 3 grid cards (Spotify, FotMob, Cricbuzz) → 4 featured total. Swiggy stays AI-graded but is accessed via Practice instead of the homepage spotlight.
+  3. Keep Swiggy as hero + 3 grid cards (Netflix, Spotify, FotMob) — drops Cricbuzz from the homepage.
+- **Decision:** Option 2.
+- **Rationale:** Netflix is the newest case, the one we're actively testing against LinkedIn traffic (via `?ref=linkedin_netflix`), and the one we want the hero attention on. Swiggy has had the hero slot for two release cycles and its signal from the first LinkedIn launch is already in Mixpanel; letting a different acquisition case headline the next post is a cleaner A/B than reusing the same hero. Option 1 made the scope-note copy awkward ("5 selected cases" when we meant "4 featured, 5 total"); Option 3 removes an existing graded case from the homepage without good reason.
+- **Trade-offs:**
+  - Swiggy is no longer discoverable from the homepage — anyone wanting it has to click into Practice. The hero-flow-note explicitly says "The homepage features 4 of our 5 AI-graded cases. Every graded case (including Swiggy) is available via Practice." so the discovery path is named, not hidden.
+  - Swiggy's prior `?ref=linkedin` cohort (from the Dec 3 launch) stops getting new impressions from the homepage; existing stored Swiggy answers, grades, and learner progress are untouched.
+  - Four featured cards instead of five means one less first-screen entry point. Mitigated by the "Explore all case studies" button in the section header.
+- **Outcome:** Live in v2.8.0 after the commit on 2026-12-11. The first ~2 weeks of Mixpanel data will tell us whether Netflix-as-hero draws a different pattern of `practice_started → grade_requested → grade_received` than Swiggy did.
+
+---
+
+## DEC-023 · Speak Your Answer — Web Speech API, no paid provider, on every case (v2.8.0)
+
+- **Context:** 2026-12-11. A learner reported that typing long case answers (250-400 words for Swiggy, Netflix) takes more time than they expected and suggested dictating. We had no voice input today; the shortest path to responding to that feedback without inventing infrastructure was to use the browser's built-in `SpeechRecognition` API.
+- **Learner feedback (verbatim, paraphrased for privacy):** *"Typing takes me too long on these long answers. Can I dictate into the box?"* — single learner, from the private beta cohort.
+- **Problem hypothesis:** Typing friction on 250+ word answers is a meaningful drop-off cause in the funnel between `grade_requested` and `grade_received` and may deter learners from attempting the longer cases (Swiggy, Netflix) at all. We do not have event-level evidence for this yet — it's a hypothesis seeded by one qualitative data point, which is why DEC-023 explicitly tracks `input_method` so a signal shows up at scale.
+- **Options considered:**
+  1. Browser's built-in `SpeechRecognition` / `webkitSpeechRecognition` — free, no new vendor, works offline on iOS 16+ for the recogniser that exists.
+  2. Cloud speech vendor (Deepgram, AssemblyAI, Whisper via OpenAI) — better accuracy, uniform cross-browser behaviour, but adds a paid dependency, a new Worker surface, and a privacy surface that includes audio payloads.
+  3. Do nothing; collect more feedback before building.
+- **Decision:** Option 1, enabled on **every** case study (not just the AI-graded ones), on **every** browser that supports the API. Hidden on unsupported browsers (Firefox desktop today), no fallback UI. No audio ever reaches a PM Gym server; the browser handles everything locally or via its own vendor service.
+- **Rationale:** Option 2 would be the right move if the hypothesis proves out at scale, but shipping it first would be building infrastructure ahead of evidence. Option 1 is a 1-day change, uses zero additional credentials, and is measurable via the new `voice_input_*` events + the `input_method` tag on grade events. We can upgrade to Option 2 in a follow-up if `input_method = "voice"` or `"mixed"` shows meaningful adoption AND users report accuracy issues in the `grade_feedback_rated = "no"` sample.
+- **Trade-offs:**
+  - Browser support is uneven — works in Chrome / Edge / Safari (desktop + iOS), hidden in Firefox. The button simply doesn't show rather than offering a broken flow.
+  - Recognition quality depends on the browser vendor's speech service, not on us — we can't improve it without taking on a paid dependency.
+  - Privacy copy got a new line disclosing that the browser forwards audio to its own speech service; verified against the existing privacy-dialog wording.
+  - `input_method` is per-topic, not per-attempt, so a learner who types attempt 1 and dictates attempt 2 will have both attempts tagged `mixed`. Acceptable for a first-cut funnel; we can add per-attempt granularity if the signal demands it.
+  - No real mobile testing was done in this preview environment. Android Chrome and iOS Safari support is **unverified** on real hardware for this release.
+- **Metrics:**
+  - Adoption: ratio of `voice_input_started` to `grade_requested` per week.
+  - Completion health: `voice_input_completed` / `voice_input_started` (dropped-mid-dictation rate).
+  - Error pattern: `voice_input_failed` grouped by `error_code` (expect `not-allowed`, `no-speech`, `network`).
+  - Signal on the hypothesis: `grade_received` success rate and `rating = "yes"` fraction, segmented by `input_method`.
+- **Remaining uncertainties:**
+  - Does voice input actually reduce friction, or just add a novelty button?
+  - Does dictated text pass the AI rubric at similar rates to typed text, or does the AI penalise spoken-style structure?
+  - Is iOS Safari's recogniser accurate enough for PM vocabulary (ARPU, cannibalisation, etc.)?
+  - Explicitly **not claimed** in this release: faster completion time or higher conversion. We'll let the next 2 weeks of `input_method` data speak before making any such claim.
+- **Outcome:** Live in v2.8.0 once pushed. Re-visit after 14 days of `voice_input_*` data.
+
+---
+
 ## How this log is maintained
 
 - Added to whenever a new product decision is approved. I own appending; the user does not need to prompt me.

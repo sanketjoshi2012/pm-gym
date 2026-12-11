@@ -14,11 +14,14 @@ const GRADER_RUBRIC = fs.readFileSync(path.join(__dirname, '..', 'js', 'grader-r
 
 const NEW_CASES = [
   { id: 'case-study-slack',       title: 'Slack Workspaces That Never Become Teams',   category: 'Work & Productivity'   },
-  { id: 'case-study-netflix',     title: 'Netflix Cheaper Subscription Tier Decision', category: 'Media & Entertainment' },
+  // Netflix was v2.4.0 content; it was promoted to an AI-graded pilot case in v2.8.0.
+  // Grader-exclusion assertions below are filtered to skip it.
+  { id: 'case-study-netflix',     title: 'Netflix Cheaper Subscription Tier Decision', category: 'Media & Entertainment', nowPilot: true },
   { id: 'case-study-airbnb',      title: 'Airbnb Reducing Misleading Listings',        category: 'Travel & Hospitality'  },
   { id: 'case-study-google-maps', title: 'Google Maps Route Recommendation Experiment',category: 'Maps & Navigation'     },
   { id: 'case-study-figma',       title: 'Figma Plugin Ecosystem Quality',             category: 'Work & Productivity'   },
 ];
+const NEW_NON_PILOT_CASES = NEW_CASES.filter(c => !c.nowPilot);
 
 const ORIGINAL_TEN = [
   'case-study-spotify', 'case-study-linkedin', 'case-study-chess',
@@ -130,24 +133,24 @@ test('model answers invite alternative well-reasoned approaches', () => {
 // ─── CRITICAL: no AI grading for any of the five new cases ──────────────────
 
 console.log('\n--- Grading exclusion (critical) ---');
-test('PILOT_CASE_IDS in app.js still holds exactly the four original pilot cases', () => {
+test('PILOT_CASE_IDS in app.js holds exactly the approved pilot cases (4 original + Netflix as of v2.8.0)', () => {
   const start = APP.indexOf('const PILOT_CASE_IDS');
   const end = APP.indexOf(']', start);
   const block = APP.slice(start, end);
   const ids = Array.from(block.matchAll(/'(case-study-[a-z-]+)'/g)).map(m => m[1]);
-  eq(ids.sort(), ['case-study-cricbuzz','case-study-fotmob','case-study-spotify','case-study-swiggy'].sort(),
-    'only the four original pilot cases may be in PILOT_CASE_IDS');
+  eq(ids.sort(), ['case-study-cricbuzz','case-study-fotmob','case-study-netflix','case-study-spotify','case-study-swiggy'].sort(),
+    'PILOT_CASE_IDS must match the approved pilot set');
 });
-test('None of the new case IDs appears in PILOT_CASE_IDS', () => {
+test('None of the still-non-pilot new case IDs appears in PILOT_CASE_IDS', () => {
   const start = APP.indexOf('const PILOT_CASE_IDS');
   const end = APP.indexOf(']', start);
   const block = APP.slice(start, end);
-  for (const c of NEW_CASES) {
+  for (const c of NEW_NON_PILOT_CASES) {
     falsy(block.includes(c.id), `${c.id} must NOT be a pilot case`);
   }
 });
-test('grader-rubric.js does not define rubrics for any of the five new cases', () => {
-  for (const c of NEW_CASES) {
+test('grader-rubric.js does not define rubrics for the still-non-pilot new cases', () => {
+  for (const c of NEW_NON_PILOT_CASES) {
     falsy(GRADER_RUBRIC.includes(`"${c.id}"`) || GRADER_RUBRIC.includes(`'${c.id}'`),
       `${c.id} must not have an entry in grader-rubric.js`);
   }
@@ -160,8 +163,8 @@ test('New cases are not pilot cases — grader state does not expose them', () =
   truthy(/const\s+GRADER_ENABLED\s*=\s*(true|false)\s*;/.test(APP),
     'GRADER_ENABLED must be declared as a boolean constant');
 });
-test('New case files do not reference the grader UI or Worker URL', () => {
-  for (const c of NEW_CASES) {
+test('Still-non-pilot new case files do not reference the grader UI or Worker URL', () => {
+  for (const c of NEW_NON_PILOT_CASES) {
     const block = sliceCase(c.id);
     falsy(/pm-gym-grader|getFeedbackBtn|requestGrade|graderResult|GRADER_URL/.test(block),
       `${c.id} must not mention any grader internals`);

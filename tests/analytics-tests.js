@@ -41,7 +41,9 @@ function funcBody(name) {
 const EVENT_NAMES = [
   'case_answer_saved', 'model_answer_revealed',
   'grade_requested', 'grade_received', 'grade_failed',
-  'retry_with_fix_clicked',
+  'retry_with_fix_clicked', 'grade_feedback_rated',
+  // v2.8.0 — Speak Your Answer
+  'voice_input_started', 'voice_input_completed', 'voice_input_failed',
 ];
 
 // ─── 1. Consent + privacy preserved ─────────────────────────────────────────
@@ -274,6 +276,8 @@ test('only non-content metadata is ever sent to mp()', () => {
     'case_id','attempt','assisted','total_score','max_total_score','latency_ms',
     'word_count_bucket','is_pilot_case','had_answer','was_graded_first','status','rating',
     'lever_dimension',
+    // v2.8.0 voice input + input-method tagging on grade events
+    'input_method','duration_ms','transcript_length_bucket','error_code',
     // Pre-existing session + practice events (unchanged in v2.7.0)
     'content_type','content_id','completion_status','is_correct','streak_length',
     'device_type','is_authenticated','days_since_first_session','days_since_last_session',
@@ -353,6 +357,72 @@ test('declineAnalytics does NOT clear the ref (first-touch stays on the browser)
   const body = funcBody('declineAnalytics');
   falsy(/removeItem\(['"]pmgym_ref['"]\)/.test(body),
     'declining analytics should not wipe the attribution marker — the marker is not identity');
+});
+
+// ─── 12. Speak Your Answer wiring (v2.8.0) ──────────────────────────────────
+
+console.log('\n--- voice_input_* + input_method (Speak Your Answer) ---');
+test('voice_input_started fires inside startDictation with case_id + is_pilot_case', () => {
+  const body = funcBody('startDictation');
+  truthy(/mp\('voice_input_started',\s*\{[\s\S]*?case_id:\s*topicId[\s\S]*?is_pilot_case:\s*isPilotCase\(topicId\)/.test(body),
+    'started event must carry case_id + is_pilot_case, not raw transcript');
+});
+test('voice_input_completed fires inside finaliseDictation with duration + length bucket (no content)', () => {
+  const body = funcBody('finaliseDictation');
+  truthy(/mp\('voice_input_completed',\s*\{[\s\S]*?case_id:[\s\S]*?duration_ms[\s\S]*?transcript_length_bucket[\s\S]*?is_pilot_case:/.test(body),
+    'completed event must send duration_ms + transcript_length_bucket + is_pilot_case');
+  falsy(/transcript:\s*|text:\s*|content:\s*/.test(body),
+    'completed event must never include the transcript text itself');
+});
+test('voice_input_failed emits only a short error_code, never the error message', () => {
+  const src = APP;
+  const failCalls = [...src.matchAll(/mp\('voice_input_failed',\s*\{([^}]*)\}\s*\)/g)];
+  truthy(failCalls.length >= 1, 'voice_input_failed must have at least one call site');
+  for (const [, props] of failCalls) {
+    truthy(/error_code:/.test(props), 'each voice_input_failed must carry error_code');
+    falsy(/message:|error:(?!_code)|stack:/.test(props),
+      'voice_input_failed must not include error.message, raw error, or stack traces');
+  }
+});
+test('no voice event payload contains the transcript, audio, or user text', () => {
+  const src = APP;
+  const voiceCalls = [...src.matchAll(/mp\('voice_input_[a-z]+',\s*\{([^}]*)\}\s*\)/g)];
+  for (const [full, props] of voiceCalls) {
+    falsy(/\btranscript\b|\btext\b|\baudio\b|\banswer\b/.test(props),
+      `voice event must not contain transcript/text/audio/answer: ${full}`);
+  }
+});
+test('input_method is included in grade_requested and grade_received', () => {
+  const rg = funcBody('requestGrade');
+  const reqCall = rg.match(/mp\('grade_requested',\s*\{[^}]*\}\)/);
+  const recvCall = rg.match(/mp\('grade_received',\s*\{[^}]*\}\)/);
+  truthy(reqCall && /input_method:\s*inputMethodFor\(topicId\)/.test(reqCall[0]),
+    'grade_requested must carry input_method');
+  truthy(recvCall && /input_method:\s*inputMethodFor\(topicId\)/.test(recvCall[0]),
+    'grade_received must carry input_method');
+});
+test('inputMethodFor returns one of typed/voice/mixed', () => {
+  // The three state transitions are set only by noteUserTyped + noteVoiceInput.
+  const typed = funcBody('noteUserTyped');
+  const voice = funcBody('noteVoiceInput');
+  truthy(/'typed'/.test(typed) && /'mixed'/.test(typed), 'noteUserTyped must set typed/mixed states');
+  truthy(/'voice'/.test(voice) && /'mixed'/.test(voice), 'noteVoiceInput must set voice/mixed states');
+});
+test('dictation feature-detects SpeechRecognition / webkitSpeechRecognition', () => {
+  const body = funcBody('hasSpeechRecognition');
+  truthy(/SpeechRecognition/.test(body) && /webkitSpeechRecognition/.test(body),
+    'both the standard and webkit-prefixed constructors must be checked');
+});
+test('mic button is hidden when SpeechRecognition is not available', () => {
+  const body = funcBody('initDictationForTopic');
+  truthy(/hasSpeechRecognition\(\)/.test(body) && /btn\.classList\.add\('hidden'\)/.test(body),
+    'unsupported browsers must keep the dictate button hidden');
+});
+test('dictation stops cleanly on navigation (beforeunload + popstate)', () => {
+  truthy(/addEventListener\('beforeunload'[\s\S]*?stopDictation/.test(APP),
+    'beforeunload must stop dictation');
+  truthy(/addEventListener\('popstate'[\s\S]*?stopDictation/.test(APP),
+    'popstate must stop dictation');
 });
 
 // ─── Summary ─────────────────────────────────────────────────────────────────

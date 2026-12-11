@@ -71,6 +71,34 @@ AND the Mixpanel SDK has loaded. The SDK uses the EU endpoint
 | **Consent-gated** | Yes |
 | **Known limits** | Measures *intent to improve*, not actual repeat practice. Only a successful second `grade_received` counts as a repeat. |
 
+### 1.7a Voice-input events (v2.8.0)
+
+Three events describe the lifecycle of a dictation session started from the mic button
+next to the case-study textarea. They contain no transcript, no audio, and no answer
+text — only timing, bucketed length, and short error codes.
+
+| Event | Fires when | Properties |
+|---|---|---|
+| `voice_input_started` | User clicks the mic button and `SpeechRecognition.start()` succeeds | `case_id`, `is_pilot_case` |
+| `voice_input_completed` | Dictation ends (user-stop, silence timeout, or navigation) | `case_id`, `duration_ms` (monotonic), `transcript_length_bucket` (`empty` / `1-59` / `60-299` / `300-999` / `1000+` chars appended to the textarea), `is_pilot_case` |
+| `voice_input_failed` | Browser dispatches an error, or `SpeechRecognition` constructor throws | `case_id`, `error_code` (one of `not-allowed`, `no-speech`, `audio-capture`, `network`, `service-not-allowed`, `aborted`, `init_failed`, `start_threw`, or whatever the browser emits — never the raw error message) |
+
+All three are consent-gated through `mp()`. Hidden on browsers without
+`SpeechRecognition`; no fallback UI, so unsupported-browser users don't generate events.
+
+### 1.7b `input_method` on grade events
+
+`grade_requested` and `grade_received` carry a new `input_method` property with one of
+three values:
+
+| Value | Set when |
+|---|---|
+| `typed` | The only input to the textarea since the case opened was keyboard typing. |
+| `voice` | The only input since the case opened was dictated transcript. |
+| `mixed` | Both typing and dictation have contributed to the current answer. |
+
+Per-topic, not per-attempt. Resets when the learner re-enters the case page.
+
 ### 1.7 `grade_feedback_rated`
 
 | | |

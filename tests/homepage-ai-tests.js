@@ -11,10 +11,14 @@ const HTML = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const DATA = fs.readFileSync(path.join(__dirname, '..', 'js', 'data.js'), 'utf8');
 const APP  = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
 
-const PILOT_IDS = ['case-study-fotmob', 'case-study-cricbuzz', 'case-study-spotify', 'case-study-swiggy'];
-// Swiggy is promoted to the hero, so the grid holds the other three pilot cases.
-const HERO_CASE_ID = 'case-study-swiggy';
-const GRID_CASE_IDS = PILOT_IDS.filter(id => id !== HERO_CASE_ID);
+const PILOT_IDS = ['case-study-fotmob', 'case-study-cricbuzz', 'case-study-spotify', 'case-study-swiggy', 'case-study-netflix'];
+// v2.8.0 final homepage decision: Netflix is the hero, grid holds Spotify / FotMob / Cricbuzz.
+// Swiggy stays AI-graded and reachable via Practice, but is intentionally OFF the homepage
+// to feature exactly 4 AI-graded cases prominently.
+const HERO_CASE_ID = 'case-study-netflix';
+const GRID_CASE_IDS = ['case-study-spotify', 'case-study-fotmob', 'case-study-cricbuzz'];
+const HOMEPAGE_FEATURED_IDS = [HERO_CASE_ID, ...GRID_CASE_IDS];
+const OFF_HOMEPAGE_BUT_STILL_AI = ['case-study-swiggy'];
 
 // ─── Harness ────────────────────────────────────────────────────────────────
 let passed = 0, failed = 0;
@@ -73,10 +77,10 @@ test('visible homepage-level experimental disclaimer is present (not hover-only)
 // ─── Featured card selection ────────────────────────────────────────────────
 
 console.log('\n--- Featured cards ---');
-test('grid holds the three non-hero pilot cases (Swiggy is the hero, not duplicated below)', () => {
+test('grid holds the three non-hero featured cases (Netflix is the hero, Swiggy is intentionally off-homepage)', () => {
   const block = featuredBlock();
   const cards = block.match(/class="featured-card ai-card"/g) || [];
-  eq(cards.length, 3, `expected 3 AI cards in the grid (hero + 3 = 4 pilot cases total), found ${cards.length}`);
+  eq(cards.length, 3, `expected 3 AI cards in the grid (Netflix hero + 3 grid = 4 featured on homepage; 5 total AI-graded including Swiggy off-homepage), found ${cards.length}`);
 });
 test('grid cards carry the three non-hero pilot IDs, in order', () => {
   const block = featuredBlock();
@@ -110,12 +114,25 @@ test('older freeze-era / beta-era label text is gone', () => {
   falsy(/AI · Experimental Beta|AI · Beta\b/.test(HTML),
     'previous release-stage labels must be replaced with benefit-oriented copy');
 });
-test('across the whole homepage, every pilot case appears exactly once', () => {
-  // Hero markup + grid markup together should cover all four pilot IDs, with no duplicates.
-  for (const id of PILOT_IDS) {
+test('every FEATURED pilot case appears exactly once; off-homepage pilots (Swiggy) appear zero times on homepage', () => {
+  // Hero + grid together should feature exactly 4 pilot cases, each once, with no duplicates.
+  for (const id of HOMEPAGE_FEATURED_IDS) {
     const hits = (HTML.match(new RegExp(`data-case-id="${id}"`, 'g')) || []).length;
-    eq(hits, 1, `${id} must appear exactly once (hero or grid, never both). Found ${hits}.`);
+    eq(hits, 1, `${id} must appear exactly once on the homepage (hero or grid, never both). Found ${hits}.`);
   }
+  // Swiggy is still AI-graded but intentionally NOT featured on the homepage.
+  for (const id of OFF_HOMEPAGE_BUT_STILL_AI) {
+    const hits = (HTML.match(new RegExp(`data-case-id="${id}"`, 'g')) || []).length;
+    eq(hits, 0, `${id} is AI-graded but must NOT appear on the homepage. Found ${hits}.`);
+  }
+});
+test('Swiggy stays in PILOT_CASE_IDS (still AI-graded, just not featured on homepage)', () => {
+  // The learner-facing grader must still work for Swiggy via Practice.
+  const app = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
+  const start = app.indexOf('const PILOT_CASE_IDS');
+  const end = app.indexOf(']', start);
+  const block = app.slice(start, end);
+  truthy(block.includes("'case-study-swiggy'"), 'Swiggy must remain in PILOT_CASE_IDS');
 });
 test('AI label CSS is preserved for easy reactivation (markup removed, styles stay)', () => {
   // We deliberately keep .featured-ai-label CSS in styles.css so reactivation is a markup-only change.
@@ -216,23 +233,25 @@ test('hero carries the "AI Feedback Available" pill', () => {
   truthy(/AI Feedback Available/.test(hero), 'hero must advertise AI Feedback Available');
   truthy(/class="ai-beta-badge"/.test(hero), 'hero must use the shared pill style for the AI label');
 });
-test('Swiggy hero description includes the personalized-feedback benefit line', () => {
+test('hero description includes the personalized-feedback benefit line', () => {
   const hero = heroBlock();
   truthy(/personalized feedback/i.test(hero),
-    'Swiggy hero copy must mention personalized feedback so the benefit is visible without a tooltip');
+    'hero copy must mention personalized feedback so the benefit is visible without a tooltip');
 });
-test('hero metadata (title, description, tags, icon) matches the chosen pilot case', () => {
+test('hero metadata (title, description, tags) matches the chosen pilot case', () => {
   const hero = heroBlock();
   const dataId = hero.match(/data-case-id="([^"]+)"/)[1];
-  // Specific to the Swiggy correction in this round — if the hero case ever changes,
-  // this test will prompt the author to update the matching copy.
-  if (dataId === 'case-study-swiggy') {
-    truthy(/Swiggy Order Cancellations Spike/.test(hero), 'hero title must match Swiggy');
-    truthy(/Cancellation rate jumped/.test(hero), 'hero description must match Swiggy');
-    truthy(/Unit Economics/.test(hero) && /Logistics/.test(hero), 'hero tags must match Swiggy');
-    // Notion-era metadata must be gone from the hero
+  // v2.8.0: hero is Netflix. Assertions below are gated on dataId so this test survives a
+  // future hero swap (we'd just update the branch for that case).
+  if (dataId === 'case-study-netflix') {
+    truthy(/Netflix Cheaper Subscription Tier/.test(hero), 'hero title must match Netflix');
+    truthy(/cannibalise|cannibali[sz]e/.test(hero), 'hero description must mention cannibalisation');
+    truthy(/Monetisation|Monetization/.test(hero) && /Experimentation/.test(hero), 'hero tags must match Netflix');
+    // Legacy hero metadata must not leak in
+    falsy(/Swiggy Order Cancellations Spike/.test(hero), 'legacy Swiggy hero title must be gone');
     falsy(/Notion Onboarding Drop-off/.test(hero), 'legacy Notion title must be gone from the hero');
-    falsy(/Diagnose the drop-off/.test(hero), 'legacy Notion description must be gone from the hero');
+  } else if (dataId === 'case-study-swiggy') {
+    truthy(/Swiggy Order Cancellations Spike/.test(hero), 'hero title must match Swiggy');
   }
 });
 test('hero is not duplicated — exactly one featured-hero-card in the markup', () => {
@@ -288,8 +307,11 @@ test('How-it-works flow uses the new wording', () => {
     'a visible note must clarify that AI feedback is available on 4 of the case studies');
   const note = HTML.match(/<p class="hero-flow-note"[^>]*>([^<]+)<\/p>/);
   truthy(note, 'hero-flow-note text missing');
-  truthy(/4 selected cases|4 of the|4 case/i.test(note[1]),
-    'clarification must name the 4-case scope so other cases aren’t implied to have AI');
+  // v2.8.0: hero note distinguishes homepage-featured count from total-AI-graded count.
+  truthy(/4 of/.test(note[1]) && /5 AI-graded/.test(note[1]),
+    'note must say "4 of our 5 AI-graded cases" so users understand the Swiggy-off-homepage distinction');
+  truthy(/Swiggy/i.test(note[1]),
+    'note must name Swiggy so users know where to find the 5th AI-graded case');
   truthy(/model answers|evaluation rubric|rubric/i.test(note[1]),
     'clarification must say the other cases include model answers / rubrics');
 });

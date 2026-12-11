@@ -9,6 +9,47 @@ Format: [Semantic Versioning](https://semver.org) — `MAJOR.MINOR.PATCH`
 
 ---
 
+## [2.8.0] — 2026-12-11
+
+### Added — Netflix as the 5th AI-graded case
+- `js/grader-rubric.js` gains a `case-study-netflix` entry, 5 dimensions (Business Framing, Customer and Revenue Analysis, Option Evaluation, Experiment Design, Financial Metrics), 1–3 anchors in the same format as the four original pilots. Credits a defensible NOT-to-launch decision alongside launch decisions.
+- `PILOT_CASE_IDS` in `js/app.js` adds `case-study-netflix` (5 pilots total). Worker-side allowlist is derived from `GRADER_RUBRIC.cases.map(c => c.caseId)` so no Worker code change is needed.
+- **Preliminary synthetic calibration** (3 answers × 1 run, $0.00415): strong 15/15, medium 10/15, weak 6/15 — monotone ladder. **Not proof of fairness:** 3 synthetic answers by the operator, 1 run each (no inter-run variance measured for Netflix), no independent human calibration cohort. See DEC-022 for the full set of limitations.
+- **Homepage reshaped** (final v2.8.0 decision, DEC-024): Netflix becomes the hero, grid becomes Spotify / FotMob / Cricbuzz. Exactly **4 AI-graded cases featured on the homepage**; Swiggy stays AI-graded and reachable via Practice but is intentionally off-homepage. Hero-flow-note updated: *"The homepage features 4 of our 5 AI-graded cases. Every graded case (including Swiggy) is available via Practice."*
+
+### Added — Speak Your Answer (`Dictate` button)
+- Microphone button on **every** case-study answer editor (not just pilot cases). Uses the browser's built-in `SpeechRecognition` / `webkitSpeechRecognition`.
+- Transcribed text is **appended** to whatever the learner has already typed, with a single joining space; existing text is never overwritten.
+- Clear listening state with a pulsing badge + "Listening… tap to stop" label. Idle status strings time out after 4 s.
+- Graceful handling for denied permission, no-speech timeout, missing microphone, network, and `init_failed` paths. Hidden on browsers without `SpeechRecognition` (no fallback UI).
+- Clean teardown on `beforeunload` and `popstate` so navigation mid-dictation releases the mic and still emits `voice_input_completed`.
+- **No audio recorded or transmitted by PM Gym.** Audio is handled by the browser's own speech service.
+
+### Added — Analytics (consent-gated, no content)
+- Three new events: `voice_input_started`, `voice_input_completed`, `voice_input_failed`. See [docs/analytics.md §1.7a](docs/analytics.md).
+- `input_method` property on `grade_requested` + `grade_received`: `typed` / `voice` / `mixed`, per-topic, resets on case re-entry. See [docs/analytics.md §1.7b](docs/analytics.md).
+
+### Added — Privacy copy
+Dictation disclosure added to the privacy dialog and consent-details list. States explicitly that audio is handled by the browser's own speech service, not by PM Gym, and that PM Gym never records, stores, receives, or transmits the audio.
+
+### Decisions recorded
+- **DEC-022** — Netflix as the 5th AI-graded case (rationale, preliminary calibration results, trade-offs).
+- **DEC-023** — Speak Your Answer: Web Speech API, no paid provider, learner-feedback-driven, explicit hypothesis + metrics + remaining uncertainties.
+- **DEC-024** — Final homepage decision: Netflix replaces Swiggy as hero; 4 featured cards on the homepage, 5 total AI-graded cases.
+
+### Unchanged
+`GRADER_ENABLED`, `LLM_PROVIDER`, `GLOBAL_DAILY_CAP = "150"`, per-client rate limits, Worker counters, Anthropic prompts, 11 non-pilot case studies, consent flow, v2.6.0 Biggest Lever + revision UX, v2.7.0 analytics events.
+
+### Deployment notes
+- **Worker MUST be deployed first.** `worker/src/validate.js` and `worker/src/context.js` `import GRADER_RUBRIC from '../../js/grader-rubric.js'` at **bundle time**. Until the Worker is redeployed with the Netflix entry, the Worker rejects `case_id: "case-study-netflix"` with HTTP 400. Pushing the frontend first would show a Netflix card that 400s on every grade click.
+- Correct order: `wrangler deploy --env production` → verify with a controlled `/grade` probe → `git push origin main` → Pages auto-propagates.
+- Zero paid AI calls for the frontend work; $0.00415 for the preliminary Netflix calibration (within the €10–20 monthly budget).
+
+### Unverified in this release
+Real mobile browser testing (Android Chrome, iOS Safari) for the Dictate button. Code was feature-detected and tested in the agent's desktop browser; real-device validation still pending.
+
+---
+
 ## [2.7.3] — 2026-12-07
 
 ### Changed — Rotated Mixpanel project token (defense-in-depth after Mixpanel's 2026-12-04 security incident)

@@ -201,6 +201,8 @@ const PILOT_CASE_IDS = new Set([
   'case-study-cricbuzz',
   'case-study-spotify',
   'case-study-swiggy',
+  // v2.8.0: Netflix added as the 5th AI-graded case (acquisition topic).
+  'case-study-netflix',
 ]);
 const GRADER_MIN_WORDS = 120;
 const GRADER_MAX_WORDS = 1500;
@@ -354,6 +356,236 @@ function wordCountBucket(text) {
 function isPilotCase(topicId) {
   return GRADER_ENABLED && PILOT_CASE_IDS.has(topicId);
 }
+
+// ─── Speak Your Answer (v2.8.0) ──────────────────────────────────────────────
+// Uses the browser's built-in SpeechRecognition / webkitSpeechRecognition. No audio is
+// recorded or transmitted by PM Gym; the browser forwards audio to its own speech service
+// (which may be the OS or a cloud service depending on vendor) and returns text to the page.
+//
+// State is session-local on `dictationState`, not persisted. We track per-topic input method
+// (typed / voice / mixed) so grade events can carry it.
+const dictationState = {
+  recognition: null,
+  active: false,
+  topicId: null,
+  startedAt: 0,
+  finalCharsEmitted: 0,
+};
+// Per-topic input method. 'typed' is default; first dictation sets 'voice'; typing after
+// voice (or voice after typed text) sets 'mixed'. Cleared when the topic changes.
+const caseInputMethod = {};
+
+function hasSpeechRecognition() {
+  try {
+    return typeof window !== 'undefined' &&
+      (typeof window.SpeechRecognition === 'function' ||
+       typeof window.webkitSpeechRecognition === 'function');
+  } catch (e) { return false; }
+}
+
+function noteUserTyped(topicId) {
+  // Called from the textarea input handler. Marks the current input method based on history.
+  if (!topicId) return;
+  const current = caseInputMethod[topicId];
+  if (!current) caseInputMethod[topicId] = 'typed';
+  else if (current === 'voice') caseInputMethod[topicId] = 'mixed';
+  // 'typed' stays 'typed'; 'mixed' stays 'mixed'.
+}
+
+function noteVoiceInput(topicId) {
+  const current = caseInputMethod[topicId];
+  if (!current) caseInputMethod[topicId] = 'voice';
+  else if (current === 'typed') caseInputMethod[topicId] = 'mixed';
+}
+
+function inputMethodFor(topicId) {
+  return caseInputMethod[topicId] || 'typed';
+}
+
+function setDictateStatus(message, state) {
+  const el = document.getElementById('dictateStatus');
+  if (!el) return;
+  el.textContent = message || '';
+  el.classList.toggle('hidden', !message);
+  el.classList.remove('dictate-status-listening', 'dictate-status-error', 'dictate-status-info');
+  if (state) el.classList.add('dictate-status-' + state);
+}
+
+function setDictateButtonState(state) {
+  const btn = document.getElementById('dictateBtn');
+  if (!btn) return;
+  btn.classList.toggle('listening', state === 'listening');
+  btn.setAttribute('aria-pressed', state === 'listening' ? 'true' : 'false');
+  const label = btn.querySelector('.dictate-label');
+  if (label) label.textContent = state === 'listening' ? 'Listening… tap to stop' : 'Dictate';
+}
+
+// Initialises the mic button visibility once the case view is rendered. Hidden if the API
+// is not available at all. Also attaches a lightweight typing listener so input_method
+// moves from 'voice' back to 'mixed' when the learner edits after dictating.
+function initDictationForTopic(topicId) {
+  const btn = document.getElementById('dictateBtn');
+  const textarea = document.getElementById('caseTextarea');
+  if (!btn || !textarea) return;
+  if (!hasSpeechRecognition()) {
+    // Keep the button hidden on unsupported browsers; no fallback UI, as per spec.
+    btn.classList.add('hidden');
+    return;
+  }
+  btn.classList.remove('hidden');
+  textarea.addEventListener('input', () => noteUserTyped(topicId), { passive: true });
+}
+
+// User clicked the mic button. Toggles between idle and listening.
+function toggleDictation(topicId) {
+  if (!hasSpeechRecognition()) {
+    setDictateStatus("Your browser doesn't support dictation. Please type your answer.", 'info');
+    return;
+  }
+  if (dictationState.active) { stopDictation('user'); return; }
+  startDictation(topicId);
+}
+
+function startDictation(topicId) {
+  const Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec;
+  try { rec = new Ctor(); } catch (e) {
+    mp('voice_input_failed', { case_id: topicId, error_code: 'init_failed' });
+    setDictateStatus('Could not start the microphone. Please check your browser settings.', 'error');
+    return;
+  }
+  rec.continuous = true;
+  rec.interimResults = true;
+  try {
+    rec.lang = (typeof navigator !== 'undefined' && navigator.language) ? navigator.language : 'en-US';
+  } catch (e) {}
+
+  dictationState.recognition = rec;
+  dictationState.active = true;
+  dictationState.topicId = topicId;
+  dictationState.startedAt = (typeof performance !== 'undefined' && typeof performance.now === 'function')
+    ? performance.now() : Date.now();
+  dictationState.finalCharsEmitted = 0;
+
+  mp('voice_input_started', {
+    case_id: topicId,
+    is_pilot_case: isPilotCase(topicId),
+  });
+
+  const textarea = document.getElementById('caseTextarea');
+
+  rec.onresult = function(event) {
+    if (!textarea) return;
+    let finalText = '';
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const r = event.results[i];
+      if (r.isFinal) finalText += r[0].transcript;
+    }
+    if (finalText) {
+      // Append only. Preserve everything the learner already typed; add a single joining
+      // space if the existing text does not end with whitespace.
+      const current = textarea.value;
+      const needsSpace = current.length > 0 && !/\s$/.test(current);
+      const insertion = (needsSpace ? ' ' : '') + finalText.trim() + ' ';
+      textarea.value = current + insertion;
+      dictationState.finalCharsEmitted += insertion.length;
+      noteVoiceInput(topicId);
+      // Keep caret at end and refresh the word counter.
+      try { textarea.setSelectionRange(textarea.value.length, textarea.value.length); } catch (e) {}
+      updateGraderUI(topicId);
+    }
+  };
+
+  rec.onerror = function(e) {
+    const code = String((e && e.error) || 'unknown');
+    mp('voice_input_failed', { case_id: topicId, error_code: code });
+    let msg = 'Dictation stopped.';
+    if (code === 'not-allowed' || code === 'service-not-allowed') {
+      msg = 'Microphone permission was declined. You can still type your answer.';
+    } else if (code === 'no-speech') {
+      msg = "We didn't catch any speech. Tap Dictate and try again.";
+    } else if (code === 'audio-capture') {
+      msg = 'No microphone was detected on this device.';
+    } else if (code === 'network') {
+      msg = "Dictation needs an internet connection and couldn't reach the speech service.";
+    }
+    setDictateStatus(msg, 'error');
+  };
+
+  rec.onend = function() {
+    // onend fires on explicit stop, on error, and on silence timeout. Finalise state once.
+    if (!dictationState.active) return;
+    finaliseDictation('ended');
+  };
+
+  try {
+    rec.start();
+    setDictateButtonState('listening');
+    setDictateStatus('Listening… speak now. Tap Dictate again to stop.', 'listening');
+  } catch (e) {
+    dictationState.active = false;
+    mp('voice_input_failed', { case_id: topicId, error_code: 'start_threw' });
+    setDictateStatus('Could not start the microphone. Please try again.', 'error');
+  }
+}
+
+function stopDictation(reason) {
+  const rec = dictationState.recognition;
+  if (!rec || !dictationState.active) return;
+  try { rec.stop(); } catch (e) {}
+  // Final state is written by onend; mark reason for the completed event.
+  dictationState._stopReason = reason || 'ended';
+}
+
+function finaliseDictation(reason) {
+  const topicId = dictationState.topicId;
+  const started = dictationState.startedAt;
+  const chars = dictationState.finalCharsEmitted;
+  const now = (typeof performance !== 'undefined' && typeof performance.now === 'function')
+    ? performance.now() : Date.now();
+  const duration_ms = Math.max(0, Math.round(now - started));
+
+  dictationState.active = false;
+  dictationState.recognition = null;
+  dictationState.topicId = null;
+  dictationState.startedAt = 0;
+  dictationState.finalCharsEmitted = 0;
+
+  setDictateButtonState('idle');
+  // Bucketed transcript length — no raw text, no transcript content leaves the browser via mp().
+  const transcript_length_bucket =
+    chars === 0 ? 'empty' :
+    chars < 60 ? '1-59' :
+    chars < 300 ? '60-299' :
+    chars < 1000 ? '300-999' :
+    '1000+';
+
+  mp('voice_input_completed', {
+    case_id: topicId,
+    duration_ms,
+    transcript_length_bucket,
+    is_pilot_case: isPilotCase(topicId),
+  });
+
+  if (chars > 0) {
+    setDictateStatus('Added to your answer. Review and edit before grading.', 'info');
+    setTimeout(() => setDictateStatus('', null), 4000);
+  } else if (!reason || reason === 'ended') {
+    setDictateStatus('', null);
+  }
+}
+
+// If the learner navigates away mid-dictation, stop the recognition cleanly so the mic
+// is released and the voice_input_completed event still fires with the real duration.
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeunload', () => {
+    if (dictationState.active) stopDictation('navigation');
+  });
+  window.addEventListener('popstate', () => {
+    if (dictationState.active) stopDictation('navigation');
+  });
+}
+
 
 function escapeHtml(s) {
   const str = String(s == null ? '' : s);
@@ -1153,11 +1385,24 @@ function renderCaseStudy(container, topic, levelId) {
       <ol>${scenario.prompt.split('\n').filter(l => l.trim().match(/^\d+\./)).map(l => `<li>${l.replace(/^\d+\.\s*/, '')}</li>`).join('')}</ol>
     </div>
 
-    <textarea
-      class="case-textarea"
-      id="caseTextarea"
-      placeholder="Write your answer here... Think through the problem systematically before revealing the model answer."
-      ></textarea>
+    <div class="case-textarea-wrap">
+      <textarea
+        class="case-textarea"
+        id="caseTextarea"
+        placeholder="Write your answer here... Think through the problem systematically before revealing the model answer."
+        ></textarea>
+      <button
+        type="button"
+        id="dictateBtn"
+        class="dictate-btn hidden"
+        aria-pressed="false"
+        onclick="toggleDictation('${topic.id}')"
+        title="Dictate your answer using your browser's built-in speech recognition">
+        <span class="dictate-icon" aria-hidden="true">🎤</span>
+        <span class="dictate-label">Dictate</span>
+      </button>
+      <div id="dictateStatus" class="dictate-status hidden" role="status" aria-live="polite"></div>
+    </div>
     ${isPilotCase(topic.id) ? `
     <div id="graderCompactLever" class="grader-compact-lever hidden" role="note" aria-label="Your biggest improvement opportunity from the last grade">
       <div class="gcl-head">
@@ -1261,6 +1506,14 @@ function renderCaseStudy(container, topic, levelId) {
       textarea.addEventListener('input', () => updateGraderUI(topic.id));
     }
   }
+
+  // Dictation is available on every case study, not just the AI-graded ones. The helper
+  // checks for SpeechRecognition support and keeps the mic button hidden on unsupported
+  // browsers; it also wires the typing listener for input-method tracking on pilot cases.
+  initDictationForTopic(topic.id);
+  // Reset the per-topic input method when we re-enter a case; it rebuilds as the learner
+  // types or dictates.
+  delete caseInputMethod[topic.id];
 }
 
 // ─── AI Grader UI ────────────────────────────────────────────────────────────
@@ -1402,6 +1655,7 @@ async function requestGrade(topicId) {
     attempt: nextAttempt,
     assisted,
     word_count_bucket: wordCountBucket(answer),
+    input_method: inputMethodFor(topicId),
   });
 
   // Monotonic start marker for latency. performance.now() is immune to wall-clock jumps.
@@ -1473,6 +1727,7 @@ async function requestGrade(topicId) {
     total_score: Number.isInteger(result.total_score) ? result.total_score : null,
     max_total_score: Number.isInteger(result.max_total_score) ? result.max_total_score : null,
     latency_ms,
+    input_method: inputMethodFor(topicId),
   });
 
   renderGradeResult(topicId);

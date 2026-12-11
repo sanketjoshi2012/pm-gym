@@ -221,6 +221,56 @@ const GRADER_RUBRIC = {
           score_1: "Defines success vaguely — 'cancellations go down' or 'the rate improves' — with no baseline, timeframe, leading indicator, or guardrail."
         }
       ]
+    },
+
+    // ─────────────────────────────────────────────────────────────────
+    // 5. NETFLIX
+    // ─────────────────────────────────────────────────────────────────
+    {
+      caseId: "case-study-netflix",
+      title: "Netflix, Should We Introduce a Cheaper Subscription Tier?",
+      scenario: {
+        context: "Netflix operates a subscription-based video streaming platform. Assume the following illustrative, hypothetical situation for this exercise: subscriber growth has slowed in a particular market, price-sensitive users have a higher cancellation rate than other subscribers, consumer research suggests some non-subscribers consider the current entry price too high, and the business is considering a new lower-priced subscription tier with restricted features. Leadership expects the cheaper tier to attract new subscribers but worries it may encourage existing subscribers to downgrade. You are the PM responsible for subscription growth and monetisation in this market. Should Netflix introduce the new tier?",
+        questions: [
+          "How would you frame the business problem and identify the relevant subscriber segments?",
+          "What data would you gather to understand willingness to pay, churn, and potential cannibalisation?",
+          "What pricing or packaging alternatives would you evaluate?",
+          "How would you design an experiment to determine whether the new tier creates incremental value?",
+          "What metrics and decision criteria would determine whether to launch, iterate, or reject it?"
+        ]
+      },
+      dimensions: [
+        {
+          name: "Business Framing",
+          score_3: "Differentiates the objectives in tension (acquisition, retention, pricing accessibility, incremental revenue) and recognises that a decision optimising one can hurt another. Names concrete, distinct subscriber segments the decision affects, e.g. price-sensitive prospects, recent churners, existing subscribers at risk of downgrading, and price-insensitive subscribers. Equally strong: a defensible decision NOT to launch the tier is credited when the framing shows the trade-offs are understood, not avoided.",
+          score_2: "Frames the problem as a trade-off (e.g. acquisition vs cannibalisation) but with only one or two segments and without naming the conflicting objectives explicitly. Or: names the segments but treats the decision as a single-metric optimisation.",
+          score_1: "Treats a lower price as automatically good for the business, or evaluates the decision on subscriber count alone with no mention of downgrade risk or margin."
+        },
+        {
+          name: "Customer and Revenue Analysis",
+          score_3: "Names the specific data that would move the decision: churn and cancellation reasons by current tier, historical response to prior price changes, acquisition conversion by segment, variable cost and contribution margin per subscriber, and downgrade behaviour from eligible existing customers. Explicitly distinguishes stated willingness to pay (survey) from revealed behaviour (what customers actually did at prior price points), and treats revealed behaviour as the decision input.",
+          score_2: "Lists plausible data but misses either the margin/contribution angle or the stated-vs-revealed willingness-to-pay distinction. Or: relies on survey/stated WTP as the primary signal without a note on validating it against behaviour.",
+          score_1: "Focuses on subscriber growth as the sole signal, or proposes to make the decision from stated willingness to pay alone with no behavioural validation."
+        },
+        {
+          name: "Option Evaluation",
+          score_3: "Compares at least three meaningfully distinct approaches (not variants of the same lever) with explicit trade-offs for each. Typical options: a lower-priced restricted tier, a limited-duration acquisition offer, repackaging the existing tier bundle on features/access/usage rather than headline price, OR a well-reasoned 'do not launch' option. Each alternative has a stated risk and a stated expected benefit.",
+          score_2: "Two reasonable alternatives with trade-offs, OR three alternatives where one is effectively a variant of another (e.g. two different discount levels on the same lever).",
+          score_1: "Treats a cheaper tier as the only option on the table, or lists alternatives without articulating what each one actually trades off."
+        },
+        {
+          name: "Experiment Design",
+          score_3: "Designs the test so cannibalisation and incremental acquisition can both be estimated — e.g. a contained market or an eligible-prospect cohort with a comparable control, plus visibility into downgrade behaviour among eligible existing customers. States a predefined minimum acceptable improvement in incremental contribution (not just subscriber count) and plans a runtime long enough to observe downgrade and cancellation decisions that happen on billing cycles.",
+          score_2: "Proposes a controlled test (A/B or holdout) but misses either the cannibalisation measurement, the predefined decision threshold, or the runtime-vs-billing-cycle consideration.",
+          score_1: "Proposes a broad launch and a before/after comparison, or runs the test only against new subscribers so cannibalisation is invisible, or defines no decision threshold up front."
+        },
+        {
+          name: "Financial Metrics",
+          score_3: "Primary success metric is incremental contribution (revenue minus variable cost) from the new tier, with ARPU, retention, and downgrade rate as secondary measures. Guardrails cover existing-subscriber downgrade rate, ARPU, customer support contacts, and dissatisfaction with plan restrictions. The launch/kill criterion is tied to incremental business value, not total subscription count.",
+          score_2: "Includes incremental-contribution thinking OR unit-economics guardrails, but not both. Or: lists appropriate metrics without a clear launch/kill criterion.",
+          score_1: "Measures success as total subscriptions or signups alone, with no unit-economics or downgrade guardrails."
+        }
+      ]
     }
 
   ]
