@@ -2129,6 +2129,13 @@ const CONTRIBUTORS = [
     contribution: "Contributed practice answers to help test and calibrate PM Gym's AI feedback system, supporting our efforts to make the evaluation more useful and consistent.",
     linkedin: 'https://www.linkedin.com/in/ishitaanand2000/',
   },
+  {
+    name: 'Anulekha Khandelwal',
+    initials: 'AK',
+    role: 'Speak Your Answer Feature Contributor',
+    contribution: 'Suggested speech-to-text answer input to make it easier and faster for learners to complete PM Gym case studies.',
+    linkedin: 'https://www.linkedin.com/in/anulekha-khandelwal-4484431a/',
+  },
 ];
 
 function renderContributorsSection() {
