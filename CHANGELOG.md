@@ -9,6 +9,18 @@ Format: [Semantic Versioning](https://semver.org) — `MAJOR.MINOR.PATCH`
 
 ---
 
+## [Documentation / product decision] — 2026-12-21
+
+### Decision — transition PM Gym to maintenance mode (DEC-025)
+- Applied the pre-established freeze criterion: **1 of 7 original graded browser IDs (14.3%)** had a second grade, below the **15%** threshold.
+- Keep the existing website and AI grader live as a portfolio piece; **pause new features, additional AI-case grading, and weekly LinkedIn acquisition experiments**.
+- Permit urgent fixes and occasional editorial case studies with a **1–2 hour/week** maintenance budget; prioritize job applications and interview preparation.
+- Latest Netflix post snapshot: **41,534 impressions**, **259 link engagements**, **97 saves**, **15 comments**. Dec 14–20 Mixpanel snapshot: **57 observed browser IDs**, **23 browsers starting any practice**, **4 requesting** and **4 receiving** a grade.
+- **Limits:** The acquisition and practice metrics are not a single end-to-end funnel; the repeat-grading cohort is separate, small, and browser-based; recent grades may include internal QA. The decision is to stop investing in expansion, not to remove functionality.
+- Updated `README.md`, `CONTRIBUTING.md`, `docs/analytics.md`, and `docs/PRODUCT_DECISIONS.md`. **Documentation-only update; product version remains v2.8.1.**
+
+---
+
 ## [2.8.1] — 2026-12-11
 
 ### Fixed — Dictate button no longer overlaps transcribed text
