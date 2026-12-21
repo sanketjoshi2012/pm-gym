@@ -378,6 +378,32 @@ alternatives not documented"* rather than invented.
 
 ---
 
+## DEC-025 · Freeze active development; preserve PM Gym as a live portfolio product (2026-12-21)
+
+- **Context:** The AI grading experiment asked whether people would improve and resubmit a graded case within 14 days. The decision rule was set before the outcome: ≥30% continue, 15–29% investigate one intervention, <15% freeze expansion. We shipped Retry with Fix, added Speak Your Answer after learner feedback, verified the retry/regrade flow on mobile, and ran Spotify/Netflix LinkedIn challenges. Two invited external voice-input testers did not respond, so their experience is unknown.
+- **Options considered:**
+  1. Continue building new features and AI-graded cases to increase engagement.
+  2. Run another acquisition or writing-friction experiment despite limited confirmed repeat behavior.
+  3. **Freeze active development**, retain the functioning website, and use the work as a portfolio and interview case.
+- **Decision:** Option 3, effective **December 21, 2026**, after reviewing results with mentor Malay. Keep PM Gym live; stop feature development, expansion of AI grading, and routine acquisition campaigns. Allow operational fixes and occasional editorial content within **1–2 hours per week**. Focus remaining time on job applications and interview preparation.
+- **Evidence (do not merge different cohorts into one funnel):**
+
+  | Metric | Observation |
+  |---|---:|
+  | Netflix post impressions | 41,534 |
+  | Netflix post link engagements | 259 |
+  | Distinct tracked browser IDs, Dec 14–20 | 57 |
+  | Browser IDs starting any practice, Dec 14–20 | 23 |
+  | Browser IDs requesting an AI grade, Dec 14–20 | 4 |
+  | Browser IDs receiving an AI grade, Dec 14–20 | 4 |
+  | Original graded-browser cohort with second grade | **1 / 7 (14.3%)** |
+
+- **Rationale:** The **14.3%** observed repeat-grading rate was below the pre-specified **15%** freeze boundary. While the LinkedIn content reached large audiences, engagement with the repeat-grade learning loop remained limited. Respecting the decision rule and conserving time for the PM job search is preferable to feature expansion without stronger learner evidence.
+- **Trade-offs / limitations:** The original cohort had only seven graded browser IDs, which are not necessarily seven distinct individuals. Some recent grading activity may be internal QA. Post-level LinkedIn link engagements cannot be equated to consented Mixpanel browser IDs, and the Dec 14–20 practice counts are a separate observation window. Some individual 14-day windows may be incompletely observed in the available exports. This is a **product investment decision under uncertainty**, not evidence of zero demand or demonstrated failure of speech input.
+- **Outcome / follow-up:** Product remains functional and publicly accessible. Existing AI grading is preserved subject to operating costs and reliability. Document the decision, include it in the PM portfolio/PRISM interview story, and make the India job search the priority. Reconsider expansion only if materially new, independent learner evidence justifies reopening the hypothesis.
+
+---
+
 ## How this log is maintained
 
 - Added to whenever a new product decision is approved. I own appending; the user does not need to prompt me.
