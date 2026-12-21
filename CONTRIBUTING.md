@@ -1,18 +1,18 @@
 # Contributing to PM Gym
 
-PM Gym is open source and community-driven. The most valuable contributions are **new content** — lessons, quiz questions, case studies, and resources that help people break into Product Management.
+PM Gym remains open source and live, but **active feature development is frozen as of December 21, 2026** (see [DEC-025](docs/PRODUCT_DECISIONS.md)). We welcome bug reports, factual corrections, accessibility improvements, and occasional carefully reviewed case-study or resource updates. Please do not expect new features or expanded AI grading to be accepted during maintenance mode.
 
-You don't need to know how to code to contribute. If you can edit a JSON-style object and write clearly, you can add a topic.
+You don't need to know how to code to suggest a correction or contribute carefully scoped content.
 
 ---
 
-## What We Need Most
+## What We Can Review in Maintenance Mode
 
-- **New topics** for any level — especially Intermediate and Advanced
-- **New case studies** — real PM scenarios with structured model answers
-- **Better quiz questions** — harder distractors, clearer explanations
-- **Resource links** — free, high-quality PM content only (no paywalls)
-- **Bug reports** — wrong answers, broken links, typos
+- **Bug reports** — broken links, grading failures, wrong answers, usability or accessibility regressions
+- **Content corrections** — clearer quiz explanations, factual accuracy, better links
+- **Occasional case studies** — only when there is capacity for a focused review; not a commitment to expansion
+
+Feature requests and additional AI-graded cases are out of scope while the product is frozen.
 
 ---
 
@@ -105,7 +105,7 @@ Case studies go in the **Advanced** level. They replace the lesson/quiz with an 
 
 ### AI Grader Rubric Specification
 
-The AI Grader scoring anchors live in `js/grader-rubric.js` — a file separate from `data.js`. It contains case-specific score-1, score-2, and score-3 descriptions for the four pilot cases (FotMob, Cricbuzz, Spotify, Swiggy) and the universal scoring rules.
+The AI Grader scoring anchors live in `js/grader-rubric.js` — a file separate from `data.js`. It contains case-specific score-1, score-2, and score-3 descriptions for the five AI-graded cases (FotMob, Cricbuzz, Spotify, Swiggy, Netflix) and the universal scoring rules.
 
 **Rules for this file:**
 - **Model answers must never be added here.** They stay in `data.js` only and must not appear in live grading prompts.
