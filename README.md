@@ -1,117 +1,86 @@
 # 💪 PM Gym
 
-**Free practice platform for aspiring Product Managers.**
+**Free, self-directed Product Management practice platform — live in portfolio / maintenance mode.**
 
-Built for career switchers — analysts, engineers, designers, and consultants who want to break into PM without paying for a bootcamp.
+Built for aspiring Product Managers and career switchers who want to practise product decisions with case studies, quizzes, model answers, and rubric-based AI feedback.
 
-🔗 **[Try it live →](https://sanketjoshi2012.github.io/pm-gym)**
+🔗 **[Try PM Gym live](https://sanketjoshi2012.github.io/pm-gym/)**
 
----
-
-## What's Inside
-
-| Level | Topics | What You'll Learn |
-|---|---|---|
-| 🌱 Beginner | 3 modules | What a PM does, product metrics, key frameworks |
-| 📈 Intermediate | 3 modules | North Star metrics, A/B testing, prioritization (RICE, HEART, MoSCoW) |
-| 🚀 Advanced | 3 modules | Product strategy, full case studies with model answers |
-
-**Every topic includes:**
-- 📖 A 3-min lesson with real company examples (Spotify, Airbnb, Slack, Duolingo)
-- 🧠 5 quiz questions with explanations for every answer
-- 🔗 3 curated free resources (no paywalls)
-
-**Advanced level adds:**
-- 📋 Real PM case studies — write your answer, then reveal a structured model answer and rubric
-- Self-evaluation against dimensions like Problem Framing, Data Investigation, and Solution Quality
-
-**App features:**
-- 🔥 Streak counter — tracks consecutive days practiced
-- 📊 Progress dashboard — completed topics and quiz scores
-- 🌙 Dark / light mode
-- 📱 Mobile-first, works on any device
-- 💾 Progress saved locally — no account needed
+> **Product status (December 21, 2026):** Active product development and recurring acquisition experiments are **frozen** following the predefined repeat-grading decision rule. The site remains live as a portfolio project. No new product features are planned; occasional case-study content or essential fixes may be maintained within roughly **1–2 hours per week**. See [DEC-025](docs/PRODUCT_DECISIONS.md) and [the analytics decision record](docs/analytics.md#december-21-2026-decision-snapshot).
 
 ---
 
-## Run Locally
+## What's inside
 
-No build step. No package installs. Just a browser.
+- **Beginner and Intermediate:** Short lessons, five-question quizzes, explanations, and free learning resources.
+- **Advanced:** Product case studies with an answer editor, structured rubrics, and model answers.
+- **AI grader:** Rubric-based feedback on **five** cases — Netflix, Spotify, FotMob, Cricbuzz, and Swiggy. The homepage features four; Swiggy remains available in Practice.
+- **Speak Your Answer:** Browser-supported speech-to-text dictation in the case-study answer editor. Availability and recognition quality depend on the browser; no microphone option appears when unsupported.
+- **Revise and regrade:** Edit your saved answer after feedback and request another grade; prior drafts/progress are kept in browser local storage.
+- **Other features:** Daily Rep, streak/progress tracking, dark/light mode, and responsive layout.
+
+**Important:** AI feedback is experimental and may be imperfect; treat rubric scores as directional, not authoritative. Answers sent for AI grading go through a Cloudflare Worker to Anthropic. See the live site's privacy disclosures.
+
+---
+
+## Run locally
+
+The frontend is plain HTML, CSS, and JavaScript — no bundler required.
 
 ```bash
 git clone https://github.com/sanketjoshi2012/pm-gym.git
 cd pm-gym
-```
-
-Then pick whichever option fits:
-
-**Option 1: Node (recommended if you have Node installed)**
-```bash
-npx serve .
-# Open http://localhost:3000
-```
-
-**Option 2: Python (if you have Python 3 installed)**
-```bash
 python3 -m http.server 4321
 # Open http://localhost:4321
 ```
 
-**Option 3: No server needed**
-Just open `index.html` directly in your browser. Most things work fine without a server.
+You can also use `npx serve .`. The UI and local progress work without a local backend; **live AI grading requires the deployed Cloudflare Worker, valid secrets, and a working network connection**. Do not put Anthropic API keys in client-side files or commits.
+
+## Architecture
+
+- GitHub Pages: static HTML/CSS/JavaScript frontend
+- `localStorage`: answers, progress, and streaks per browser
+- Cloudflare Worker: server-side Anthropic API proxy with request safeguards
+- Mixpanel EU: consent-gated product analytics; Google Analytics is also used for audience measurement
+- Browser SpeechRecognition: optional dictation; audio is processed by the browser's speech service, not stored by PM Gym
+
+See [docs/analytics.md](docs/analytics.md) for event definitions and measurement limitations.
 
 ---
 
-## Tech Stack
+## Experiment outcome — December 21, 2026
 
-Intentionally minimal:
+**Question:** Does AI grading bring learners back to revise and regrade the same case?
 
-- Vanilla HTML, CSS, JavaScript — no frameworks
-- `localStorage` for progress, streaks, and quiz scores
-- Google Fonts (DM Sans + Space Grotesk)
-- Zero build tooling, zero backend, zero API calls
+The pre-committed decision rule was **continue at ≥30% repeat grading**, **freeze at <15%**, and investigate further between those thresholds. The observed original graded-browser cohort was **1 of 7 (14.3%)** with a second grade. The result triggered the **freeze** decision.
 
----
+| Measure | Observed |
+|---|---:|
+| Tracked browser IDs, Dec 14–20 | 57 |
+| Browser IDs starting any practice, Dec 14–20 | 23 |
+| Browser IDs requesting AI grades, Dec 14–20 | 4 |
+| Browser IDs receiving AI grades, Dec 14–20 | 4 |
+| Second grade in original graded-browser cohort | 1 / 7 (14.3%) |
+| Netflix LinkedIn post impressions | 41,534 |
+| Netflix LinkedIn link engagements | 259 |
 
-## Contributing
+**Caveat:** The Dec 14–20 activity counts and the original graded-browser cohort use different windows and should not be presented as one conversion funnel. Browser IDs are not verified people; some recent grades may be internal testing, and the original cohort is small. The decision is a **resource-allocation freeze**, not proof the product has no demand or that the AI grader is ineffective.
 
-PM Gym is community-driven. The most valuable contribution is **new content** — lessons, quiz questions, case studies, and resources.
+**Outcome:** PM Gym remains live, but new features, new AI grading expansion, and weekly acquisition campaigns are paused. Essential maintenance and occasional editorial case-study updates are allowed within a limited time budget. The principal focus is now job applications and interview preparation.
 
-You don't need to know how to code. If you can edit a text file and write clearly, you can add a topic.
-
-**→ Read [CONTRIBUTING.md](CONTRIBUTING.md) for templates and content standards.**
-
-Ideas for new topics:
-- Intermediate: Stakeholder Management, Go-to-Market for PMs, User Research Methods
-- Advanced: Meta Feed ranking drop, Notion onboarding redesign, DoorDash pricing strategy
-
----
-
-## Current experiment 
-
-**Bet: does AI scoring on case answers make people practise again?**
-
-We will be adding an LLM grader that scores written case answers against the existing rubric, quotes the learner's own words as evidence, and says what a strong answer would add.
-
-The question this answers: do people submit a second answer on the same case within 14 days?
-
-**Decision Rule**
-
-By end of week 4, among at least 25 people who submit one scored answer:
-
-- **Continue** if 30% or more submit a second answer within 14 days, and the AI score agrees with my own grading on at least 16 of 20 test answers.
-- **Freeze** if the repeat-submission rate is under 15%. Write up the case study, put it on the CV, move all evenings to job applications.
-- **One more iteration** if between 15% and 30%: fix the single biggest drop-off visible in Mixpanel, then decide again. No third extension.
+See [DEC-025 — Product freeze](docs/PRODUCT_DECISIONS.md) and [the analytics decision snapshot](docs/analytics.md#december-21-2026-decision-snapshot).
 
 ---
 
-## Versioning
+## Contributions
 
-See [CHANGELOG.md](CHANGELOG.md) for a full history of what's been added.
+Maintenance-mode contributions are welcome for bug reports, corrections, accessible UX, and occasional high-quality content; please do not assume new feature requests will be implemented.
 
-Current version: **v1.3.6**
+See [CONTRIBUTING.md](CONTRIBUTING.md). The live About page lists community contributors who consented to public credit.
 
----
+## Release history
+
+See [CHANGELOG.md](CHANGELOG.md). **Last product feature release: v2.8.1 (December 11, 2026); December 21 is a documentation and strategy update, not a product release.**
 
 ## License
 
@@ -119,4 +88,4 @@ Current version: **v1.3.6**
 
 ---
 
-*Built by [Sanket Joshi](https://www.linkedin.com/in/sanket-joshi-897961102/). Contributions welcome.*
+*Built by [Sanket Joshi](https://www.linkedin.com/in/sanket-joshi-897961102/).*
