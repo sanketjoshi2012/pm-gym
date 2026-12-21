@@ -1,4 +1,24 @@
-# PM Gym Analytics — v2.7.0
+# PM Gym Analytics — instrumentation and experiment notes (through v2.8.1)
+
+## December 21, 2026 decision snapshot
+
+**Status: Freeze active development; preserve the existing product.** The experiment's predefined <15% repeat-grading boundary was reached with **1 of 7 (14.3%)** original graded browser IDs receiving a second grade. This decision is documented in [DEC-025](PRODUCT_DECISIONS.md).
+
+| Measure | Observed |
+|---|---:|
+| Dec 14–20 tracked browser IDs | 57 |
+| Dec 14–20 browser IDs with `practice_started` (any practice content) | 23 |
+| Dec 14–20 browser IDs with `grade_requested` | 4 |
+| Dec 14–20 browser IDs with `grade_received` | 4 |
+| Original cohort second-grade rate | **1 / 7 = 14.3%** |
+| Netflix LinkedIn impressions / link engagements | 41,534 / 259 |
+
+**Interpretation limits:** These rows are **not** a single conversion funnel: the Netflix LinkedIn numbers, Dec 14–20 Mixpanel browser counts, and original graded-browser cohort refer to different scopes. A browser ID is not a verified person, internal QA may appear in recent grading events, and the original seven-browser sample is too small to establish product-market demand or lack of it. The two external voice testers did not provide feedback; do not classify non-response as a usability failure. Consent gating creates additional Mixpanel blind spots.
+
+**What changes:** No new AI case expansion, features, or recurring acquisition experiments. Operational health may still be monitored and urgent issues fixed. The event dictionary and existing instrumentation below remain documentation of the live system, not a proposal for new analytics work.
+
+---
+
 
 This release instruments the AI-feedback user journey with seven Mixpanel events (including the Yes/No fairness-rating control that landed with v2.7.0), the `?ref=` attribution super property, adds a
 consent-independent Worker-side success counter, and documents the known blind spots.
